@@ -17,18 +17,19 @@ def test_msr1_genbank_end_to_end():
     assert len(parsed.genes) >= 40
     assert not parsed.needs_prediction
 
-    # 2. Search
+    # 2. Search (tiered: strict GA anchors + sub-GA synteny rescue pool)
     searcher = MagnetosomeSearcher()
-    hits = searcher.search_genes(parsed.genes)
-    assert len(hits) >= 30
+    strict_hits, rescue_hits = searcher.search_genes_tiered(parsed.genes)
+    assert len(strict_hits) >= 29
 
-    # 3. Cluster
+    # 3. Cluster (with GA-anchored synteny rescue)
     clusterer = ClusterEngine()
-    clusters = clusterer.cluster_genome("MSR-1", parsed.genes, hits)
+    clusters = clusterer.cluster_genome("MSR-1", parsed.genes, strict_hits, rescue_hits=rescue_hits)
     assert len(clusters) == 1
 
     c = clusters[0]
     assert c.cluster_id == "MSR-1_MGC"
+    assert len(c.clustered_hit_ids) >= 30
     assert len(c.distinct_magnetosome_families) >= 20
 
     # 4. Score

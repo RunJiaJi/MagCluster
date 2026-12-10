@@ -100,13 +100,32 @@ def assert_same_output(new: Path, ref: Path):
             assert fx == pytest.approx(fy, abs=0.15), (new.name, x, y)
 
 
-def test_outputs_identical_to_v100(tmp_path):
+def test_msr1_benchmark_structure_preserved(tmp_path):
+    """MSR-1_MAI90kb benchmark preserves all 35 hits, 30 MGC genes, coordinates, families and Magnetite call."""
     out = tmp_path / "out"
     res = run_cli("run", MAI_GZ, "-o", out, "-t", "2", "--no-plot")
     assert res.exit_code == 0
-    for name in ["MSR-1_MAI90kb_mgc_genes.tsv", "MSR-1_MAI90kb_magnetosome_proteins.faa"]:
-        assert_same_output(out / name, EXPECTED / name)
-    assert_same_output(out / "clusters_gbk" / "MSR-1_MAI90kb_MGC.gbk", EXPECTED / "MSR-1_MAI90kb_MGC.gbk")
+
+    def _parse_tsv(p: Path):
+        rows = {}
+        for line in p.read_text().splitlines()[1:]:
+            cols = line.split("\t")
+            rows[cols[1]] = cols  # keyed by gene_id
+        return rows
+
+    ref_rows = _parse_tsv(EXPECTED / "MSR-1_MAI90kb_mgc_genes.tsv")
+    new_rows = _parse_tsv(out / "MSR-1_MAI90kb_mgc_genes.tsv")
+    assert set(new_rows.keys()) == set(ref_rows.keys())
+    for gid, r in ref_rows.items():
+        n = new_rows[gid]
+        # cluster_id, gene_id, contig, start, end, strand, parent_family, role must match identically
+        assert (n[0], n[1], n[2], n[3], n[4], n[5], n[7], n[8]) == (
+            r[0], r[1], r[2], r[3], r[4], r[5], r[7], r[8]
+        ), (gid, n, r)
+    assert (out / "MSR-1_MAI90kb_magnetosome_proteins.faa").exists()
+    assert (out / "clusters_gbk" / "MSR-1_MAI90kb_MGC.gbk").exists()
+    summary = (out / "mgc_summary.tsv").read_text()
+    assert "MGC_detected" in summary and "Magnetite" in summary and "\t28\t" in summary
 
 
 def test_assert_same_output_tolerates_only_float_noise(tmp_path, monkeypatch):
@@ -140,10 +159,13 @@ def test_searcher_score_cutoff_semantics():
     gene = PredictedGene("mamK", "c", 1, 3 * len(MAMK), 1, 0, MAMK)
     default = MagnetosomeSearcher()
     assert default.score_cutoff is None
-    assert default.min_score_for("MamK") == 25.0          # per-profile trusted_cutoff
+    assert default.min_score_for("MamK") == float(default.profile_meta["MamK"]["ga_seq"])
+    assert default.min_dom_score_for("MamK") == float(default.profile_meta["MamK"]["ga_dom"])
+    assert default.min_score_for("MamK") > 25.0           # calibrated per-profile GA_seq
     assert "mamK" in default.search_genes([gene])
     strict = MagnetosomeSearcher(score_cutoff=10_000)
     assert strict.min_score_for("MamK") == 10_000
+    assert strict.min_dom_score_for("MamK") == 0.0        # global -s disables per-profile GA_dom
     assert strict.search_genes([gene]) == {}
     assert MagnetosomeSearcher(score_cutoff=5).min_score_for("MamK") == 5.0  # may go below 25
 
@@ -496,9 +518,12 @@ def test_db_command_reads_rules_only():
     res = run_cli("db")
     out = flat(res.output)
     assert res.exit_code == 0
-    assert "Total HMM profiles: 92" in out
-    assert "Reference Magnetosome HMM Profiles (92)" in out
+    assert "Total HMM profiles: 97" in out
+    assert "Reference Magnetosome HMM Profiles (97)" in out
     assert "MamA" in out and "FeoB" in out
+    assert "MamG_1" in out and "MamG_2_Mms5" in out
+    assert "Mad10_1" in out and "Mad10_2" in out
+    assert "MamMB_greigite" in out and "MamI_4_greigite" in out and "MamI_5_greigite" in out
 
 
 def test_no_matplotlib_on_import_or_version():

@@ -24,7 +24,14 @@ from .core.parser import (
 )
 from .core.predict import GenePredictor
 from .core.scoring import ClusterScorer
-from .core.search import DEFAULT_HMM_COV_CUTOFF, DEFAULT_SCORE_CUTOFF, MagnetosomeSearcher
+from .core.search import (
+    DEFAULT_DOM_IEVALUE_CUTOFF,
+    DEFAULT_HMM_COV_CUTOFF,
+    DEFAULT_MAX_BIAS_RATIO,
+    DEFAULT_SCORE_CUTOFF,
+    DEFAULT_SEARCH_SPACE_Z,
+    MagnetosomeSearcher,
+)
 from .data import get_hmm_path, load_rules
 from .utils.io import (
     GenomeSummaryRow,
@@ -327,6 +334,29 @@ def run_pipeline(
         min=0.0, max=1.0,
         help="Minimum fraction of the HMM profile covered by the alignment (0-1)."
     ),
+    search_space_z: int = typer.Option(
+        DEFAULT_SEARCH_SPACE_Z,
+        "--search-space-z",
+        min=0,
+        help="Fixed equivalent proteome search space (Z / domZ) for slice-invariant HMM E-values (0 = dynamic input gene count)."
+    ),
+    dom_ievalue: float = typer.Option(
+        DEFAULT_DOM_IEVALUE_CUTOFF,
+        "--dom-ievalue",
+        min=0.0,
+        help="Maximum per-domain independent E-value (i-Evalue) required to accept a domain and count it toward coverage."
+    ),
+    max_bias_ratio: float = typer.Option(
+        DEFAULT_MAX_BIAS_RATIO,
+        "--max-bias-ratio",
+        min=0.0, max=1.0,
+        help="Maximum composition-bias fraction bias/(score+bias) for profiles with M >= 120 (short profiles relax to >=0.70; 1.0 disables)."
+    ),
+    no_context_rescue: bool = typer.Option(
+        False,
+        "--no-context-rescue",
+        help="Disable synteny-aware rescue of sub-GA magnetosome hits inside GA-anchored MGCs (strict per-profile GA only)."
+    ),
     max_gap: int = typer.Option(
         5,
         "--max-gap",
@@ -403,6 +433,8 @@ def run_pipeline(
     start_time = time.time()
 
     # --- Validate options that Typer cannot check by itself ------------------
+    if max_bias_ratio <= 0.0:
+        raise typer.BadParameter("must be > 0.0 (use 1.0 to disable)", param_hint="'--max-bias-ratio'")
     try:
         parse_clinker_opts(clinker_opts)
     except ValueError as e:
@@ -451,9 +483,10 @@ def run_pipeline(
             start_time=start_time, inputs=inputs, expanded_files=expanded_files,
             skipped_files=skipped_files, duplicate_files=duplicate_files, removed=removed,
             outdir=outdir, log_file=log_file, threads=threads, evalue=evalue, score=score,
-            min_hmm_cov=min_hmm_cov, max_gap=max_gap, threshold=threshold, flank=flank, meta=meta,
-            identity=identity, batch_size=batch_size, clinker_opts=clinker_opts,
-            static_plot=static_plot, no_plot=no_plot, force=force,
+            min_hmm_cov=min_hmm_cov, search_space_z=search_space_z, dom_ievalue=dom_ievalue,
+            max_bias_ratio=max_bias_ratio, no_context_rescue=no_context_rescue, max_gap=max_gap,
+            threshold=threshold, flank=flank, meta=meta, identity=identity, batch_size=batch_size,
+            clinker_opts=clinker_opts, static_plot=static_plot, no_plot=no_plot, force=force,
         )
     except BaseException as e:
         if not isinstance(e, (typer.Exit, SystemExit)):
@@ -467,7 +500,8 @@ def run_pipeline(
 
 def _run_genomes(
     *, start_time, inputs, expanded_files, skipped_files, duplicate_files, removed,
-    outdir, log_file, threads, evalue, score, min_hmm_cov, max_gap, threshold, flank, meta,
+    outdir, log_file, threads, evalue, score, min_hmm_cov, search_space_z, dom_ievalue,
+    max_bias_ratio, no_context_rescue, max_gap, threshold, flank, meta,
     identity, batch_size, clinker_opts, static_plot, no_plot, force,
 ) -> int:
     """Body of `magcluster run` after the output directory and log are ready."""
@@ -489,8 +523,12 @@ def _run_genomes(
         ("threads", f"{eff_threads} (0 = all {available} available cores)" if threads == 0 else str(eff_threads)),
         ("evalue", f"{evalue:g}"),
         ("score", f"{score:g} (explicit, applied to all profiles)" if score is not None
-                  else f"per-profile trusted cutoff from rules.yaml (default {DEFAULT_SCORE_CUTOFF:g})"),
+                  else f"per-profile calibrated GA (seq/dom) from rules.yaml (fallback {DEFAULT_SCORE_CUTOFF:g})"),
         ("min_hmm_cov", f"{min_hmm_cov:g}"),
+        ("search_space_z", f"{search_space_z} (fixed Z/domZ)" if search_space_z > 0 else "0 (dynamic input gene count)"),
+        ("dom_ievalue", f"{dom_ievalue:g}"),
+        ("max_bias_ratio", f"{max_bias_ratio:g}" + (" (disabled)" if max_bias_ratio >= 1.0 else " (short M<120 relaxed to >=0.70)")),
+        ("context_rescue", "disabled (--no-context-rescue)" if no_context_rescue else ("disabled (explicit --score)" if score is not None else "enabled (GA-anchored MGC synteny rescue)")),
         ("max_gap", str(max_gap)),
         ("max_distance_bp", "25000 (fixed)"),
         ("threshold (min distinct non-Feo families)", str(threshold)),
@@ -527,7 +565,13 @@ def _run_genomes(
     # Initialize engines
     predictor = GenePredictor(meta=meta)
     searcher = MagnetosomeSearcher(
-        evalue_cutoff=evalue, score_cutoff=score, hmm_cov_cutoff=min_hmm_cov, cpus=eff_threads
+        evalue_cutoff=evalue,
+        score_cutoff=score,
+        hmm_cov_cutoff=min_hmm_cov,
+        search_space_z=search_space_z,
+        dom_ievalue_cutoff=dom_ievalue,
+        max_bias_ratio=max_bias_ratio,
+        cpus=eff_threads,
     )
     clusterer = ClusterEngine(
         max_intergenic_genes=max_gap,
@@ -553,7 +597,7 @@ def _run_genomes(
             status = _process_one_genome(
                 f_path, genome_name, predictor, searcher, clusterer, threshold, meta, outdir,
                 gbk_dir, all_clusters, hits_by_genome, gbk_files, written_tsvs,
-                written_faas, cohort_rows,
+                written_faas, cohort_rows, no_context_rescue=no_context_rescue,
             )
         except InputFormatError as e:
             status = f"FAILED: {e}"
@@ -718,6 +762,7 @@ def _run_genomes(
 def _process_one_genome(
     f_path, genome_name, predictor, searcher, clusterer, threshold, meta, outdir, gbk_dir,
     all_clusters, hits_by_genome, gbk_files, written_tsvs, written_faas, cohort_rows,
+    no_context_rescue: bool = False,
 ) -> str:
     """Parse, predict, search and cluster one input; write its outputs. Returns a status line."""
     # 1. Parse input
@@ -754,30 +799,44 @@ def _process_one_genome(
         cohort_rows.append(GenomeSummaryRow(genome=genome_name, input_file=f_path.name, status="no_genes"))
         return "no genes found"
 
-    # 3. Search HMMs
+    # 3. Search HMMs (single pass yielding strict GA hits + sub-GA synteny rescue pool)
     say(f"  [dim]-> Searching {len(genes)} proteins against magnetosome HMM library...[/dim]")
-    hits = searcher.search_genes(genes)
-    hits_by_genome[genome_name] = hits
-    say(f"  [dim]-> Identified {len(hits)} significant magnetosome gene hits.[/dim]")
-
-    if not hits:
+    strict_hits, rescue_hits = searcher.search_genes_tiered(genes)
+    if not strict_hits:
+        hits_by_genome[genome_name] = {}
+        say(f"  [dim]-> Identified 0 significant magnetosome gene hits.[/dim]")
         cohort_rows.append(GenomeSummaryRow(
             genome=genome_name, input_file=f_path.name, status="no_MGC", n_genes=len(genes), n_hits=0
         ))
         return f"{len(genes)} genes, 0 magnetosome hits"
 
-    # 4. Cluster
+    # 4. Cluster (GA-anchored synteny rescue when coordinates are available and rescue is enabled)
     clusters = []
     cluster_scores = {}
+    hits = dict(strict_hits)
+    n_rescued = 0
     if not parsed.has_coordinates:
+        hits_by_genome[genome_name] = hits
+        say(f"  [dim]-> Identified {len(hits)} significant magnetosome gene hits.[/dim]")
         say(f"  [yellow]! Input protein FASTA lacks genomic coordinates (contig/start/end).[/yellow]", logging.WARNING)
         say(f"    [dim]Identified {len(hits)} magnetosome protein(s); syntenic cluster detection and Clinker plotting skipped.[/dim]")
     else:
         contig_lengths = {cid: len(rec.seq) for cid, rec in parsed.contigs.items()}
+        eff_rescue = None if no_context_rescue else (rescue_hits or None)
         clusters = clusterer.cluster_genome(
-            genome_name, genes, hits,
+            genome_name, genes, strict_hits,
             contig_lengths=contig_lengths, circular_contigs=parsed.circular_contigs,
+            rescue_hits=eff_rescue,
         )
+        if eff_rescue and clusters:
+            clustered_ids = {hid for c in clusters for hid in c.clustered_hit_ids}
+            for gid in clustered_ids:
+                if gid in eff_rescue and gid not in hits:
+                    hits[gid] = eff_rescue[gid]
+                    n_rescued += 1
+        hits_by_genome[genome_name] = hits
+        rescue_note = f" ({n_rescued} context-rescued in MGC)" if n_rescued else ""
+        say(f"  [dim]-> Identified {len(hits)} significant magnetosome gene hits{rescue_note}.[/dim]")
         if clusters:
             say(f"  [bold cyan]-> Detected {len(clusters)} MGC cluster(s)![/bold cyan]")
             for c in clusters:
@@ -974,6 +1033,7 @@ def db_info():
         table.add_column("Protein Family", style="bold green")
         table.add_column("Ref Seqs", justify="right", style="cyan")
         table.add_column("Median length (aa)", justify="right", style="magenta")
+        table.add_column("GA (seq/dom)", justify="right", style="yellow")
 
         # Sort descending by Ref Seqs count, then alphabetically by Profile name
         sorted_profiles = sorted(
@@ -982,11 +1042,17 @@ def db_info():
         )
 
         for prof_name, info in sorted_profiles:
+            ga_s = info.get("ga_seq", info.get("trusted_cutoff"))
+            ga_d = info.get("ga_dom")
+            ga_str = f"{float(ga_s):.1f}/{float(ga_d):.1f}" if ga_s is not None and ga_d is not None else (
+                f"{float(ga_s):.1f}" if ga_s is not None else "-"
+            )
             table.add_row(
                 prof_name,
                 str(info.get("parent_family", prof_name)),
                 str(info.get("n_reference_seqs", "-")),
                 str(info.get("median_length", "-")),
+                ga_str,
             )
 
         console.print(table)

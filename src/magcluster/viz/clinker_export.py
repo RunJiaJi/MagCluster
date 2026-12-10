@@ -97,7 +97,7 @@ def get_family_class(gene_name: str, hit: Optional[MagnetosomeHit] = None) -> st
 def get_display_label(hit: MagnetosomeHit) -> str:
     """Return the display label for a magnetosome hit in figures.
     
-    Retains specific variant/domain labels (e.g. MamE_Cter, MamQ_greigite, MamO_domain),
+    Retains specific variant/domain labels (e.g. MamE_Cter, MamQ_greigite, MamO_Cter),
     while omitting the '_full' suffix for full-length proteins (e.g. MamE_full -> MamE).
     """
     if hit.profile.endswith("_full"):
@@ -268,7 +268,7 @@ def extract_hits_from_genbank(
     (``Profile``, ``Family``, ``Score``, ``Evalue``) is read directly from CDS
     ``/note`` qualifiers without re-running HMM searches.  For external GenBank
     files that carry no MagCluster ``/note`` metadata, CDS translations are searched
-    against the built-in 92 magnetosome HMMs using *searcher* (lazily initialized if
+    against the built-in 97 magnetosome HMMs using *searcher* (lazily initialized if
     not supplied).
     """
     hits, _, _ = inspect_genbank_for_clinker(gbk_path, searcher=searcher, cpus=cpus)
@@ -357,7 +357,11 @@ def export_cluster_to_genbank(
                 qualifiers["gene"] = [protein_name]
                 qualifiers["label"] = [protein_name]
                 qualifiers["protein"] = [protein_name]
-                qualifiers["note"] = [f"Profile={h.profile}; Family={h.parent_family}; Score={h.score:.1f}; Evalue={h.evalue:.2e}"]
+                tier_str = getattr(h, "tier", "strict")
+                qualifiers["note"] = [
+                    f"Profile={h.profile}; Family={h.parent_family}; Score={h.score:.1f}; "
+                    f"Evalue={h.evalue:.2e}; Tier={tier_str}"
+                ]
             else:
                 qualifiers["product"] = [g.product or "hypothetical protein"]
                 qualifiers["gene"] = [""]

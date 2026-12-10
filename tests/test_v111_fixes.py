@@ -322,14 +322,17 @@ def test_per_genome_tsv_and_faa_do_not_repeat_genome_name(tmp_path):
     tsv_lines = tsv_text.splitlines()
     assert tsv_lines[0] == (
         "cluster_id\tgene_id\tcontig\tstart\tend\tstrand\tprofile\t"
-        "parent_family\trole\tscore\tevalue\thmm_cov\tseq_cov"
+        "parent_family\trole\tscore\tevalue\thmm_cov\tseq_cov\tdom_ievalue\tbias\ttier"
     )
     first_cols = tsv_lines[1].split("\t")
     assert first_cols[0] == "MGC"
     assert first_cols[1] == "gene_00022"
-    assert len(first_cols) == 13
+    assert len(first_cols) == 16
     assert 0.5 <= float(first_cols[11]) <= 1.0
     assert 0.5 <= float(first_cols[12]) <= 1.0
+    assert 0.0 <= float(first_cols[13]) <= 1e-3
+    assert float(first_cols[14]) >= 0.0
+    assert first_cols[15] == "strict"
 
     faa_first = faa_text.splitlines()[0]
     assert faa_first.startswith(">gene_00022 cluster=MGC family=MamY profile=MamY ")
@@ -353,16 +356,16 @@ def test_hmm_cov_seq_cov_and_min_hmm_cov_threshold(tmp_path):
         encoding="utf-8",
     )
 
-    # Default --min-hmm-cov 0.5 retains full_mamK and filters out partial_mamK
+    # Default --min-hmm-cov 0.5 retains full_mamK and filters out partial_mamK (using -s 25 to isolate hmm_cov)
     out_def = tmp_path / "out_def"
-    res_def = run_cli("run", faa, "-o", out_def, "--no-plot")
+    res_def = run_cli("run", faa, "-o", out_def, "-s", "25", "--no-plot")
     assert res_def.exit_code == 0
     rows_def = (out_def / "cov_test_mgc_genes.tsv").read_text(encoding="utf-8").splitlines()[1:]
     assert [r.split("\t")[1] for r in rows_def] == ["full_mamK"]
 
     # Lowering --min-hmm-cov to 0.2 retains both full_mamK and partial_mamK
     out_low = tmp_path / "out_low"
-    res_low = run_cli("run", faa, "-o", out_low, "--no-plot", "--min-hmm-cov", "0.2")
+    res_low = run_cli("run", faa, "-o", out_low, "-s", "25", "--no-plot", "--min-hmm-cov", "0.2")
     assert res_low.exit_code == 0
     rows_low = (out_low / "cov_test_mgc_genes.tsv").read_text(encoding="utf-8").splitlines()[1:]
     by_id = {r.split("\t")[1]: r.split("\t") for r in rows_low}

@@ -267,14 +267,27 @@ class ClusterEngine:
         hits: Dict[str, MagnetosomeHit],
         contig_lengths: Optional[Dict[str, int]] = None,
         circular_contigs: Optional[Dict[str, bool]] = None,
+        rescue_hits: Optional[Dict[str, MagnetosomeHit]] = None,
     ) -> List[MGCCluster]:
         """Group magnetosome hits in a genome into consolidated MGC with discrete subclusters.
 
         ``contig_lengths``/``circular_contigs`` are optional and only used to report
         origin-spanning coordinates on complete circular replicons.
+
+        When ``rescue_hits`` is supplied (two-tier GA-anchored synteny rescue), ``hits``
+        represent strict GA-passing anchors and ``rescue_hits`` represent sub-GA candidates
+        passing Step 2 statistical guards.  Synteny grouping runs over the union so divergent
+        MGC genes stay syntenically connected, but a group (or origin-bridged pair) qualifies
+        **only** if its strict ``hits`` alone span at least ``min_distinct_families`` distinct
+        non-Feo families.
         """
         if not genes or not hits:
             return []
+
+        strict_ids: Set[str] = set(hits.keys())
+        all_hits: Dict[str, MagnetosomeHit] = (
+            {**rescue_hits, **hits} if rescue_hits else hits
+        )
 
         # Partition genes by contig in genomic order (skip coordinate-less genes, e.g. mixed .faa)
         genes_by_contig: Dict[str, List[PredictedGene]] = {}
@@ -285,6 +298,13 @@ class ClusterEngine:
 
         all_subclusters: List[MGCSubcluster] = []
         origin_bridged_contigs: Set[str] = set()
+        # Collect candidate slices per contig first so secondary subclusters (>=2 strict families
+        # plus rescued syntenic neighbors, e.g. MSR-1's mamV-mamR-mamM_like sub-operon or a
+        # fragmented second MAG contig) are admitted ONLY when the genome already has at least
+        # one primary subcluster independently anchored by >= min_distinct_families strict families.
+        secondary_strict_floor = min(2, self.min_distinct_families)
+        per_contig_candidates: List[tuple] = []
+        has_primary_anchor = False
 
         for ctg_id, ctg_genes in genes_by_contig.items():
             ctg_genes.sort(key=lambda x: (x.start, x.end))
@@ -295,8 +315,8 @@ class ClusterEngine:
             # Find indices of genes with true magnetosome hits (excluding lone Feo)
             hit_indices = []
             for idx, g in enumerate(ctg_genes):
-                if g.gene_id in hits:
-                    hit = hits[g.gene_id]
+                if g.gene_id in all_hits:
+                    hit = all_hits[g.gene_id]
                     if hit.role != "iron_context":
                         hit_indices.append(idx)
 
@@ -322,7 +342,7 @@ class ClusterEngine:
 
             # On a complete circular replicon, check whether the first and last linear groups
             # are syntenically contiguous across the 0 bp origin (rescuing MGCs split across origin
-            # where neither side alone meets min_distinct_families, while their union does).
+            # where neither side alone meets min_distinct_families, while their strict union does).
             origin_bridged_groups = set()
             if is_ctg_circular and ctg_len > 0 and len(raw_groups) >= 2:
                 first_grp, last_grp = raw_groups[0], raw_groups[-1]
@@ -331,25 +351,45 @@ class ClusterEngine:
                 first_start = min(ctg_genes[i].start for i in first_grp)
                 origin_bp_gap = (ctg_len - last_end) + (first_start - 1)
                 if origin_gene_gap <= self.max_intergenic_genes and origin_bp_gap <= self.max_distance_bp:
-                    combined_fams = {
-                        hits[ctg_genes[i].gene_id].parent_family
+                    combined_strict_fams = {
+                        all_hits[ctg_genes[i].gene_id].parent_family
                         for i in (first_grp + last_grp)
-                        if hits[ctg_genes[i].gene_id].role != "iron_context"
+                        if ctg_genes[i].gene_id in strict_ids
+                        and all_hits[ctg_genes[i].gene_id].role != "iron_context"
                     }
-                    if len(combined_fams) >= self.min_distinct_families:
+                    if len(combined_strict_fams) >= self.min_distinct_families:
                         origin_bridged_groups = {0, len(raw_groups) - 1}
                         origin_bridged_contigs.add(ctg_id)
+                        has_primary_anchor = True
 
-            # Filter groups by minimum distinct magnetosome families
-            qualifying_slices = []
+            # Evaluate groups as primary (>= min_distinct_families strict) or secondary
+            # (>= min_distinct_families total AND >= secondary_strict_floor strict)
+            candidate_slices = []
             for grp_idx, group in enumerate(raw_groups):
                 first_hit_idx = group[0]
                 last_hit_idx = group[-1]
 
-                g_hits = [hits[ctg_genes[idx].gene_id] for idx in group]
-                distinct_mag_fams = {h.parent_family for h in g_hits if h.role != "iron_context"}
-                if grp_idx not in origin_bridged_groups and len(distinct_mag_fams) < self.min_distinct_families:
+                g_hits = [all_hits[ctg_genes[idx].gene_id] for idx in group]
+                total_mag_fams = {h.parent_family for h in g_hits if h.role != "iron_context"}
+                strict_mag_fams = {
+                    h.parent_family
+                    for h in g_hits
+                    if h.gene_id in strict_ids and h.role != "iron_context"
+                }
+                is_primary = (
+                    grp_idx in origin_bridged_groups
+                    or len(strict_mag_fams) >= self.min_distinct_families
+                )
+                is_secondary = (
+                    not is_primary
+                    and bool(rescue_hits)
+                    and len(total_mag_fams) >= self.min_distinct_families
+                    and len(strict_mag_fams) >= secondary_strict_floor
+                )
+                if not (is_primary or is_secondary):
                     continue
+                if is_primary:
+                    has_primary_anchor = True
 
                 # Extend up to flank_genes on each side, stopping if an inter-gene gap
                 # exceeds max_distance_bp (e.g. a large repeat or unannotated scaffold N-gap).
@@ -369,7 +409,7 @@ class ClusterEngine:
                         break
                     flank_end_idx += 1
 
-                qualifying_slices.append({
+                candidate_slices.append({
                     "hit_indices": list(group),
                     "first_hit_idx": first_hit_idx,
                     "last_hit_idx": last_hit_idx,
@@ -378,8 +418,14 @@ class ClusterEngine:
                     "origin_bridged": grp_idx in origin_bridged_groups,
                 })
 
-            if not qualifying_slices:
-                continue
+            if candidate_slices:
+                per_contig_candidates.append((ctg_id, ctg_genes, total_ctg_genes, is_ctg_circular, candidate_slices))
+
+        # Gate: a genome MUST have at least one primary GA-anchored subcluster; otherwise reject all
+        if not has_primary_anchor:
+            return []
+
+        for ctg_id, ctg_genes, total_ctg_genes, is_ctg_circular, qualifying_slices in per_contig_candidates:
 
             # Merge contiguous or overlapping flank slices on the same contig
             # (never bridge slices separated by more than max_distance_bp, and never
@@ -432,9 +478,9 @@ class ClusterEngine:
                 # hits that merely fall inside --flank remain unclustered context.
                 for ctg_idx in range(s["flank_start_idx"], s["flank_end_idx"] + 1):
                     g = ctg_genes[ctg_idx]
-                    if g.gene_id not in hits:
+                    if g.gene_id not in all_hits:
                         continue
-                    h = hits[g.gene_id]
+                    h = all_hits[g.gene_id]
                     if ctg_idx in hit_idx_set:
                         if h.role == "core":
                             core_hits.append(h)

@@ -94,7 +94,7 @@ def write_genome_cluster_tables(
     written_genes = set()
 
     with open(genes_tsv, "w", encoding="utf-8") as f:
-        f.write("cluster_id\tgene_id\tcontig\tstart\tend\tstrand\tprofile\tparent_family\trole\tscore\tevalue\thmm_cov\tseq_cov\n")
+        f.write("cluster_id\tgene_id\tcontig\tstart\tend\tstrand\tprofile\tparent_family\trole\tscore\tevalue\thmm_cov\tseq_cov\tdom_ievalue\tbias\ttier\n")
         for c in clusters:
             if c.genome_name != genome_name:
                 continue
@@ -106,10 +106,11 @@ def write_genome_cluster_tables(
                     written_genes.add(g.gene_id)
                     h = hits[g.gene_id]
                     strand_str = "+" if g.strand > 0 else "-"
+                    tier_str = getattr(h, "tier", "strict")
                     f.write(
                         f"{short_cid}\t{g.gene_id}\t{g.contig_id}\t{g.start}\t{g.end}\t"
                         f"{strand_str}\t{h.profile}\t{h.parent_family}\t{h.role}\t{h.score:.1f}\t{h.evalue:.2e}\t"
-                        f"{h.hmm_cov:.2f}\t{h.seq_cov:.2f}\n"
+                        f"{h.hmm_cov:.2f}\t{h.seq_cov:.2f}\t{h.best_dom_ievalue:.2e}\t{h.bias:.1f}\t{tier_str}\n"
                     )
 
         # Also write unclustered magnetosome hits for this genome if any
@@ -121,10 +122,11 @@ def write_genome_cluster_tables(
                         start_str = str(g.start) if g.start > 0 else "-"
                         end_str = str(g.end) if g.end > 0 else "-"
                         strand_str = "+" if g.strand > 0 else "-"
+                        tier_str = getattr(h, "tier", "strict")
                         f.write(
                             f"unclustered\t{g.gene_id}\t{g.contig_id}\t{start_str}\t{end_str}\t"
                             f"{strand_str}\t{h.profile}\t{h.parent_family}\t{h.role}\t{h.score:.1f}\t{h.evalue:.2e}\t"
-                            f"{h.hmm_cov:.2f}\t{h.seq_cov:.2f}\n"
+                            f"{h.hmm_cov:.2f}\t{h.seq_cov:.2f}\t{h.best_dom_ievalue:.2e}\t{h.bias:.1f}\t{tier_str}\n"
                         )
     return genes_tsv
 

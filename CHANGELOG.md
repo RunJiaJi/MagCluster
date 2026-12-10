@@ -2,6 +2,34 @@
 
 All notable changes to MagCluster are documented here.
 
+## [1.2.0] - 2026-12-10
+
+Major homology-threshold, HMM database, and synteny-aware rescue release. Reduces whole-genome non-MTB single-protein false positives by **99.78%** (33.60 → 0.075 FP/genome across 40 non-MTB RefSeq complete proteomes, 171,258 proteins; 0/40 false MGCs) while preserving **100%** core-family recall across 22 independent multi-phylum MTB genomes, eliminating slice-dependent E-value drift (`36.07×` → `1.000000×`), and running 1.4–1.8× faster with zero new dependencies.
+
+### Added
+- **Curated 97-profile compact magnetosome HMM library** (rebuilt from 822 domain-verified reference proteins across 43 strains and 76 parent families):
+  - Trimmed sparse MSA columns (`occupancy >= 0.30` for `n >= 4` profiles) so all 97 HMMs satisfy `0.80 <= hmm.M / median_length <= 1.25` (resolving 3–4× length bloat in `MamA`, `MamT_greigite`, and `FeoA`).
+  - Split chimeric `MamO_domain` into domain-pure **`MamO_Nter`** (N-terminal serine-protease domain) and **`MamO_Cter`** (C-terminal TauE/SafE domain); removed fragmented chimeric `MamT_greigite_partial` and deprecated `MamE_greigite` / `MamP_greigite`; added curated split/subfamily models (`MamG_1`, `MamG_2_Mms5`, `Mad10_1`, `Mad10_2`, `MamI_4_greigite`, `MamI_5_greigite`, `MamB_greigite`, `MamMB_greigite`, expanded `MamEO`/`MamE_Nter`/`MamE_Cter` and greigite core models).
+- **Calibrated per-profile dual bit-score thresholds (`GA_seq`, `GA_dom`) embedded natively in `magnetosome.hmm` and `rules.yaml`**:
+  - Calibrated via sequence-deduplicated 3-fold / leave-one-out cross-validation against 40 phylogenetically diverse non-MTB RefSeq proteomes (171,258 proteins), storing Pfam-style `GA`, `TC`, and `NC` sequence/domain cutoffs in every HMM header and in `rules.yaml`.
+  - 2D `(GA_seq, GA_dom)` filtering eliminates tandem-repeat false positives (e.g. `MamA` TPR hits: 622 → 0) and widespread housekeeping paralogs (`DegQ`, `CDF`, `MreB`, `ClpB`, `ArsB`, `DAG kinase`).
+  - Passing an explicit `-s / --score` continues to override per-profile cutoffs globally (and disables per-profile `GA_dom`) for 100% CLI backward compatibility.
+- **Statistical search guards & slice-invariant E-values**:
+  - `--search-space-z` (default `4000`, `0` = dynamic input gene count): passes fixed `Z` and `domZ` to PyHMMER so full genomes and single-contig slices yield identical E-values.
+  - `--dom-ievalue` (default `1e-3`): requires passing domains (`domain.i_evalue <= 1e-3`) for hit acceptance and coverage calculation (MacSyFinder v2 standard; removes weak-domain fallback).
+  - `--max-bias-ratio` (default `0.50`, relaxed to `>= 0.70` for short transmembrane profiles `M < 120`, `1.0` disables): rejects composition-bias-dominated hits where `bias / (score + bias)` exceeds the ceiling.
+- **Two-tier GA-anchored MGC synteny rescue (`--no-context-rescue` to disable)**:
+  - Single-pass `MagnetosomeSearcher.search_genes_tiered()` separates winning hits into `strict` (passing per-profile `GA_seq` and `GA_dom`) and `context_rescued` (passing all Step 2 statistical guards and rescue floor `min(GA_seq, 25.0)`).
+  - `ClusterEngine.cluster_genome()` admits a genome as MGC-positive **only** when at least one primary syntenic subcluster is independently anchored by `>= threshold` distinct `strict` non-Feo families; inside confirmed MGCs, syntenic `context_rescued` neighbors (and secondary subclusters with `>= 2` strict families + rescued neighbors) are recovered while unclustered output remains strictly GA-filtered.
+- **Expanded per-genome TSV schema & `magcluster db` display**:
+  - `{genome}_mgc_genes.tsv` now has 16 columns, adding `dom_ievalue`, `bias`, and `tier` (`strict` or `context_rescued`).
+  - Sliced GenBank CDS `/note` qualifiers now append `Tier=strict` or `Tier=context_rescued`.
+  - `magcluster db` now displays the calibrated `GA (seq/dom)` column for all 97 profiles.
+
+### Changed
+- `hmm_cov` is now computed directly against each compact HMM's true model length `hmm.M` rather than `min(hmm.M, median_length)`.
+- Within the winning `parent_family`, a `strict` GA-passing sub-profile now takes precedence over a sub-GA sub-profile of the same family.
+
 ## [1.1.4] - 2026-11-25
 
 Quality-flag refinement (`Contig_Edge`, `Multi_Contig`), 5-class mineral type classification, and edge-case correctness release. Detection outputs on the standard MSR-1 benchmark remain byte-identical to `v1.1.3`.

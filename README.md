@@ -15,13 +15,13 @@
 
 ---
 
-## What's New in v1.1
+## What's New in v1.2
 
-- **Standalone `magcluster clinker` command**: plot or re-plot sliced MGC GenBank files (`clusters_gbk/*.gbk`) anytime—with MagCluster's 8-family color scheme and domain labels—without re-running gene calling or HMM search.
-- **Automatic batch plotting (`--batch-size 50`)**: large datasets (> 50 MGC clusters) are automatically split in input order into `MGC_align_batch01.html`, `MGC_align_batch02.html`, … so Clinker alignments stay fast and browser rendering never freezes.
-- **Cohort summary table (`mgc_summary.tsv`)**: every `magcluster run` writes a single overview table across all input genomes, including MGC status, subcluster counts, coordinates, predicted mineral type (`Magnetite` / `Greigite` / `Both` / `Putative_Greigite` / `Unknown`), quality flags (`Contig_Edge`, `Multi_Contig`, `Spans_Origin`), and `.gbk` paths.
-- **One-step Prokka-free pipeline** (v1.0): `magcluster run` predicts genes natively with [Pyrodigal](https://github.com/althonos/pyrodigal) and searches 92 curated magnetosome HMMs (`Mam`, `Mms`, `Mad`, `Man`, `Mae`, `Maq`, `Mca`, `Feo`) in memory via [PyHMMER](https://github.com/althonos/pyhmmer).
-- **Flexible inputs & run log**: accepts GenBank (`.gbk`/`.gbff`), nucleotide FASTA contigs (`.fasta`/`.fna`/`.fa`), and protein FASTA (`.faa`), including `.gz` compressed files, and records full provenance in `magcluster.log`. See [CHANGELOG.md](https://github.com/RunJiaJi/MagCluster/blob/main/CHANGELOG.md).
+- **97 compact domain-curated magnetosome HMMs**: rebuilt from 822 domain-verified reference proteins with sparse-column MSA trimming (all 97 HMMs within `0.80–1.25×` of median length), splitting `MamO_domain` into `MamO_Nter` / `MamO_Cter` and expanding greigite & split-gene subfamilies.
+- **Calibrated per-profile `GA / TC / NC` thresholds + statistical search guards**: each profile carries empirically calibrated sequence & single-domain gathering thresholds (`GA_seq`, `GA_dom`) embedded natively in `magnetosome.hmm` and `rules.yaml`, paired with fixed equivalent search space (`--search-space-z 4000` for slice-invariant E-values), per-domain independent E-value gating (`--dom-ievalue 1e-3`), and composition-bias protection (`--max-bias-ratio 0.50`). Across 40 non-MTB complete RefSeq proteomes (171,258 proteins), non-Feo false positives drop by **99.78%** (33.60 → 0.075 FP/genome; 0/40 false MGCs).
+- **GA-anchored MGC synteny rescue (`tier`: `strict` / `context_rescued`)**: whole-genome unclustered hits are strictly GA-filtered, while divergent magnetosome genes inside independently GA-anchored MGCs are syntenically rescued—preserving **100%** core-family recall across deep-branching phyla (e.g. *Ca.* Omnitrophota, *Ca.* Rifleibacteriota, Nitrospinota, Nitrospirota) with zero false MGCs (`--no-context-rescue` disables).
+- **Standalone `magcluster clinker`, auto-batching (`--batch-size 50`), and `mgc_summary.tsv`** (v1.1): re-plot sliced `.gbk` clusters anytime, auto-split large cohorts, and inspect 5-class mineral calls (`Magnetite` / `Greigite` / `Both` / `Putative_Greigite` / `Unknown`) and quality flags (`Contig_Edge`, `Multi_Contig`, `Spans_Origin`).
+- **One-step Prokka-free pipeline** (v1.0): native [Pyrodigal](https://github.com/althonos/pyrodigal) gene prediction + in-memory [PyHMMER](https://github.com/althonos/pyhmmer) search across GenBank (`.gbk`/`.gbff`), nucleotide FASTA (`.fasta`/`.fna`/`.fa`), and protein FASTA (`.faa`), including `.gz`, with full provenance in `magcluster.log`. See [CHANGELOG.md](https://github.com/RunJiaJi/MagCluster/blob/main/CHANGELOG.md).
 
 
 ---
@@ -119,9 +119,13 @@ magcluster run [OPTIONS] INPUTS...
 | `--outdir` | `-o` | `magcluster_results` | Output directory (must not be an existing file) |
 | `--force` | `-f` | `False` | Allow a non-empty output directory. Outputs of a previous MagCluster run there (`mgc_summary.tsv`, per-genome tables, FASTA, `MGC_align*.html`, `MGC_align_batches.tsv`, `clusters_gbk/`, `figures/`, `magcluster*.log`) are deleted first; other files are kept |
 | `--threads` | `-t` | `0` | Number of CPU threads (`0` = all available cores; values above the available cores are capped) |
-| `--evalue` | `-e` | `1e-5` | HMM search E-value cutoff (≥ 0) |
-| `--score` | `-s` | per-profile `trusted_cutoff` (25.0) | Minimum HMM bit score. If omitted, each profile's `trusted_cutoff` from `rules.yaml` is used (25.0 for all 92 built-in profiles). An explicit value replaces it for every profile, including values below 25 |
-| `--min-hmm-cov` | | `0.5` | Minimum fraction of the HMM profile covered by the aligned domain(s) (`0.0–1.0`) |
+| `--evalue` | `-e` | `1e-5` | Full-sequence HMM search E-value cutoff (≥ 0) |
+| `--score` | `-s` | per-profile `GA (seq/dom)` | Minimum HMM bit score. If omitted, each profile's calibrated `(ga_seq, ga_dom)` from `rules.yaml` / `magnetosome.hmm` is used. An explicit value replaces it globally for every profile (and disables `ga_dom`) |
+| `--min-hmm-cov` | | `0.5` | Minimum fraction of the HMM profile covered by passing domain(s) (`0.0–1.0`) |
+| `--search-space-z` | | `4000` | Fixed equivalent proteome search space (`Z` / `domZ`) for slice-invariant E-values (`0` = dynamic input gene count) |
+| `--dom-ievalue` | | `1e-3` | Maximum per-domain independent E-value (`i-Evalue`) required to accept a domain and count it toward coverage |
+| `--max-bias-ratio` | | `0.5` | Maximum composition-bias fraction `bias / (score + bias)` for profiles with `M >= 120` (short profiles `M < 120` relax to `>= 0.70`; `1.0` disables) |
+| `--no-context-rescue` | | `False` | Disable synteny-aware rescue of sub-GA magnetosome hits inside GA-anchored MGCs (strict per-profile GA only) |
 | `--max-gap` | | `5` | Maximum non-magnetosome genes allowed between hits in a cluster (≥ 0). Hits must also be ≤ 25 kb apart (fixed) |
 | `--threshold` | `-th`, `--min-families` | `3` | Minimum number of distinct magnetosome families (any non-Feo family) required to call an MGC (≥ 1) |
 | `--flank` | `-un`, `--unmag-num` | `3` | Number of non-magnetosome flanking genes to keep on each side (≥ 0) |
@@ -149,7 +153,7 @@ Generate interactive Clinker gene cluster comparison HTML figures directly from 
 magcluster clinker [OPTIONS] [INPUTS]...
 ```
 
-`INPUTS` can be individual `.gbk`/`.gbff` files (including `.gz`), a `clusters_gbk/` directory, or a `magcluster run` results directory (its `clusters_gbk/` subfolder is detected automatically). MagCluster's 8-family color palette and domain labels are restored from embedded GenBank `/note` metadata; external GenBank files are annotated automatically with the built-in 92 magnetosome HMMs.
+`INPUTS` can be individual `.gbk`/`.gbff` files (including `.gz`), a `clusters_gbk/` directory, or a `magcluster run` results directory (its `clusters_gbk/` subfolder is detected automatically). MagCluster's 8-family color palette and domain labels are restored from embedded GenBank `/note` metadata; external GenBank files are annotated automatically with the built-in 97 magnetosome HMMs.
 
 | Option | Aliases | Default | Description |
 | :--- | :--- | :--- | :--- |
@@ -178,7 +182,7 @@ magcluster clinker results/ -l tree_order.txt -o tree_mgc.html --clinker-opts "-
 
 ### `magcluster db`
 
-View the built-in reference database, the 10 core defining families, and all 92 HMM profiles sorted by sequence count:
+View the built-in reference database, the 10 core defining families, and all 97 HMM profiles with reference sequence counts, median lengths, and calibrated `GA (seq/dom)` cutoffs:
 
 ```bash
 magcluster db
@@ -233,7 +237,9 @@ One row per input genome, making it easy to filter MGC-positive genomes, mineral
 | `parent_family` | Family name (e.g. `MamE`, `MamQ`) |
 | `role` | `core`, `accessory`, or `iron_context` |
 | `score`, `evalue` | HMM match score and E-value |
-| `hmm_cov`, `seq_cov` | Fraction (`0.00–1.00`) of the HMM model and target protein sequence covered by the aligned domain(s) |
+| `hmm_cov`, `seq_cov` | Fraction (`0.00–1.00`) of the HMM model and target protein sequence covered by passing domain(s) |
+| `dom_ievalue`, `bias` | Best passing domain independent E-value (`i-Evalue`) and HMMER composition-bias score |
+| `tier` | `strict` (passes per-profile `GA_seq` & `GA_dom`, or explicit `-s`) or `context_rescued` (sub-GA hit syntenically rescued inside a GA-anchored MGC) |
 
 ### 2. Protein sequences (`{genome}_magnetosome_proteins.faa`)
 
