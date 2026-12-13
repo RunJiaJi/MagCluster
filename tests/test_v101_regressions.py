@@ -101,7 +101,8 @@ def assert_same_output(new: Path, ref: Path):
 
 
 def test_msr1_benchmark_structure_preserved(tmp_path):
-    """MSR-1_MAI90kb benchmark preserves all 35 hits, 30 MGC genes, coordinates, families and Magnetite call."""
+    """MSR-1_MAI90kb benchmark preserves all 35 hits, coordinates, families and Magnetite call,
+    and absorbs the companion FeoAB-MamF-MamG_2_Mms5 operon into MGC (34 clustered genes, 29 families)."""
     out = tmp_path / "out"
     res = run_cli("run", MAI_GZ, "-o", out, "-t", "2", "--no-plot")
     assert res.exit_code == 0
@@ -116,16 +117,19 @@ def test_msr1_benchmark_structure_preserved(tmp_path):
     ref_rows = _parse_tsv(EXPECTED / "MSR-1_MAI90kb_mgc_genes.tsv")
     new_rows = _parse_tsv(out / "MSR-1_MAI90kb_mgc_genes.tsv")
     assert set(new_rows.keys()) == set(ref_rows.keys())
+    # Companion FeoAB-MamF-MamG_2_Mms5 operon (genes 8, 9, 11, 12) is now absorbed into MGC
+    absorbed_companion = {"gene_00008", "gene_00009", "gene_00011", "gene_00012"}
     for gid, r in ref_rows.items():
         n = new_rows[gid]
+        expected_cid = "MGC" if gid in absorbed_companion else r[0]
         # cluster_id, gene_id, contig, start, end, strand, parent_family, role must match identically
         assert (n[0], n[1], n[2], n[3], n[4], n[5], n[7], n[8]) == (
-            r[0], r[1], r[2], r[3], r[4], r[5], r[7], r[8]
+            expected_cid, r[1], r[2], r[3], r[4], r[5], r[7], r[8]
         ), (gid, n, r)
     assert (out / "MSR-1_MAI90kb_magnetosome_proteins.faa").exists()
     assert (out / "clusters_gbk" / "MSR-1_MAI90kb_MGC.gbk").exists()
     summary = (out / "mgc_summary.tsv").read_text()
-    assert "MGC_detected" in summary and "Magnetite" in summary and "\t28\t" in summary
+    assert "MGC_detected" in summary and "Magnetite" in summary and "\t29\t" in summary
 
 
 def test_assert_same_output_tolerates_only_float_noise(tmp_path, monkeypatch):
@@ -518,8 +522,8 @@ def test_db_command_reads_rules_only():
     res = run_cli("db")
     out = flat(res.output)
     assert res.exit_code == 0
-    assert "Total HMM profiles: 97" in out
-    assert "Reference Magnetosome HMM Profiles (97)" in out
+    assert "Total HMM profiles: 98" in out
+    assert "Reference Magnetosome HMM Profiles (98)" in out
     assert "MamA" in out and "FeoB" in out
     assert "MamG_1" in out and "MamG_2_Mms5" in out
     assert "Mad10_1" in out and "Mad10_2" in out

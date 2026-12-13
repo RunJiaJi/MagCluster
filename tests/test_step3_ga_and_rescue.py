@@ -125,10 +125,11 @@ def test_ga_anchored_synteny_rescue_recovers_neighbors_and_rejects_unanchored_cl
 def test_dual_ga_dom_enforcement_on_calibrated_searcher():
     """Searcher loads both GA_seq and GA_dom from rules.yaml and respects -s override."""
     s = MagnetosomeSearcher()
-    # MamA uses 2D (GA_seq=104.0, GA_dom=104.0) to block multi-TPR non-MTB repeats
-    assert s.min_score_for("MamA") == 104.0
-    assert s.min_dom_score_for("MamA") == 104.0
-    assert s.rescue_score_for("MamA") == 25.0
+    # MamA uses 2D (GA_seq=116.5, GA_dom=116.5) to block multi-TPR non-MTB repeats
+    assert s.min_score_for("MamA") == 116.5
+    assert s.min_dom_score_for("MamA") == 116.5
+    assert s.rescue_score_for("MamA") == 52.4
+    assert s.rescue_dom_score_for("MamA") == 52.4
 
     # Short unique profile with GA_seq < 25 keeps its lower GA_seq as rescue floor too
     assert s.min_score_for("MamI_5_greigite") == 18.0

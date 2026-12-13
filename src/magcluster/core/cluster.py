@@ -312,12 +312,15 @@ class ClusterEngine:
             is_ctg_circular = bool(circular_contigs and circular_contigs.get(ctg_id))
             ctg_len = (contig_lengths or {}).get(ctg_id, 0)
 
-            # Find indices of genes with true magnetosome hits (excluding lone Feo)
+            # Find indices of genes with true magnetosome hits plus strict iron_context (FeoA/FeoB)
+            # hits. Strict FeoA/FeoB can syntenically bridge adjacent sub-operons (e.g. Alphaproteobacteria
+            # MamXYZ -- FeoAB -- MamF/MmsF -- MamG_2_Mms5) or accompany a >=2-family secondary operon
+            # inside an already GA-anchored MGC, while NEVER counting toward the primary MGC anchor gate.
             hit_indices = []
             for idx, g in enumerate(ctg_genes):
                 if g.gene_id in all_hits:
                     hit = all_hits[g.gene_id]
-                    if hit.role != "iron_context":
+                    if hit.role != "iron_context" or g.gene_id in strict_ids:
                         hit_indices.append(idx)
 
             if not hit_indices:
@@ -346,28 +349,41 @@ class ClusterEngine:
             origin_bridged_groups = set()
             if is_ctg_circular and ctg_len > 0 and len(raw_groups) >= 2:
                 first_grp, last_grp = raw_groups[0], raw_groups[-1]
-                origin_gene_gap = (total_ctg_genes - 1 - last_grp[-1]) + first_grp[0]
-                last_end = max(ctg_genes[i].end for i in last_grp)
-                first_start = min(ctg_genes[i].start for i in first_grp)
-                origin_bp_gap = (ctg_len - last_end) + (first_start - 1)
-                if origin_gene_gap <= self.max_intergenic_genes and origin_bp_gap <= self.max_distance_bp:
-                    combined_strict_fams = {
-                        all_hits[ctg_genes[i].gene_id].parent_family
-                        for i in (first_grp + last_grp)
-                        if ctg_genes[i].gene_id in strict_ids
-                        and all_hits[ctg_genes[i].gene_id].role != "iron_context"
-                    }
-                    if len(combined_strict_fams) >= self.min_distinct_families:
-                        origin_bridged_groups = {0, len(raw_groups) - 1}
-                        origin_bridged_contigs.add(ctg_id)
-                        has_primary_anchor = True
+                first_has_mag = any(
+                    all_hits[ctg_genes[i].gene_id].role != "iron_context" for i in first_grp
+                )
+                last_has_mag = any(
+                    all_hits[ctg_genes[i].gene_id].role != "iron_context" for i in last_grp
+                )
+                if first_has_mag and last_has_mag:
+                    origin_gene_gap = (total_ctg_genes - 1 - last_grp[-1]) + first_grp[0]
+                    last_end = max(ctg_genes[i].end for i in last_grp)
+                    first_start = min(ctg_genes[i].start for i in first_grp)
+                    origin_bp_gap = (ctg_len - last_end) + (first_start - 1)
+                    if origin_gene_gap <= self.max_intergenic_genes and origin_bp_gap <= self.max_distance_bp:
+                        combined_strict_fams = {
+                            all_hits[ctg_genes[i].gene_id].parent_family
+                            for i in (first_grp + last_grp)
+                            if ctg_genes[i].gene_id in strict_ids
+                            and all_hits[ctg_genes[i].gene_id].role != "iron_context"
+                        }
+                        if len(combined_strict_fams) >= self.min_distinct_families:
+                            origin_bridged_groups = {0, len(raw_groups) - 1}
+                            origin_bridged_contigs.add(ctg_id)
+                            has_primary_anchor = True
 
-            # Evaluate groups as primary (>= min_distinct_families strict) or secondary
-            # (>= min_distinct_families total AND >= secondary_strict_floor strict)
+            # Evaluate groups as primary (>= min_distinct_families strict non-Feo),
+            # rescue-secondary (>= min_distinct_families total non-Feo AND >= secondary_strict_floor strict),
+            # or iron-companion secondary (>= secondary_strict_floor strict non-Feo + >=1 strict FeoA/FeoB
+            # reaching >= min_distinct_families combined, e.g. Alphaproteobacteria FeoAB-MmsF-MamG_2_Mms5).
             candidate_slices = []
             for grp_idx, group in enumerate(raw_groups):
-                first_hit_idx = group[0]
-                last_hit_idx = group[-1]
+                mag_indices = [
+                    idx for idx in group
+                    if all_hits[ctg_genes[idx].gene_id].role != "iron_context"
+                ]
+                if not mag_indices:
+                    continue
 
                 g_hits = [all_hits[ctg_genes[idx].gene_id] for idx in group]
                 total_mag_fams = {h.parent_family for h in g_hits if h.role != "iron_context"}
@@ -376,20 +392,51 @@ class ClusterEngine:
                     for h in g_hits
                     if h.gene_id in strict_ids and h.role != "iron_context"
                 }
+                strict_iron_fams = {
+                    h.parent_family
+                    for h in g_hits
+                    if h.gene_id in strict_ids and h.role == "iron_context"
+                }
                 is_primary = (
                     grp_idx in origin_bridged_groups
                     or len(strict_mag_fams) >= self.min_distinct_families
                 )
-                is_secondary = (
+                is_secondary_rescue = (
                     not is_primary
                     and bool(rescue_hits)
                     and len(total_mag_fams) >= self.min_distinct_families
                     and len(strict_mag_fams) >= secondary_strict_floor
                 )
-                if not (is_primary or is_secondary):
+                is_secondary_iron = (
+                    not is_primary
+                    and not is_secondary_rescue
+                    and bool(strict_iron_fams)
+                    and len(strict_mag_fams) >= secondary_strict_floor
+                    and (len(strict_mag_fams) + len(strict_iron_fams)) >= self.min_distinct_families
+                )
+                if not (is_primary or is_secondary_rescue or is_secondary_iron):
                     continue
                 if is_primary:
                     has_primary_anchor = True
+
+                # Trim distant leading/trailing iron_context hits outside the non-Feo span
+                # on primary / rescue-secondary groups (keeping bridging FeoAB inside the span
+                # and closely abutting FeoAB within <= 2 intergenic genes; companion groups keep
+                # their syntenic FeoAB intact).
+                kept_group = list(group)
+                if not is_secondary_iron:
+                    first_mag = mag_indices[0]
+                    last_mag = mag_indices[-1]
+                    # Check gap between leading iron block and first_mag
+                    leading_iron = [idx for idx in kept_group if idx < first_mag]
+                    if leading_iron and (first_mag - leading_iron[-1] - 1) > 2:
+                        kept_group = [idx for idx in kept_group if idx >= first_mag]
+                    trailing_iron = [idx for idx in kept_group if idx > last_mag]
+                    if trailing_iron and (trailing_iron[0] - last_mag - 1) > 2:
+                        kept_group = [idx for idx in kept_group if idx <= last_mag]
+
+                first_hit_idx = kept_group[0]
+                last_hit_idx = kept_group[-1]
 
                 # Extend up to flank_genes on each side, stopping if an inter-gene gap
                 # exceeds max_distance_bp (e.g. a large repeat or unannotated scaffold N-gap).
@@ -410,7 +457,8 @@ class ClusterEngine:
                     flank_end_idx += 1
 
                 candidate_slices.append({
-                    "hit_indices": list(group),
+                    "hit_indices": kept_group,
+                    "mag_indices": list(mag_indices),
                     "first_hit_idx": first_hit_idx,
                     "last_hit_idx": last_hit_idx,
                     "flank_start_idx": flank_start_idx,
@@ -424,6 +472,22 @@ class ClusterEngine:
         # Gate: a genome MUST have at least one primary GA-anchored subcluster; otherwise reject all
         if not has_primary_anchor:
             return []
+
+        # Biological consistency guard: inside an MGC that has ZERO strict Desulfo_greigite hits
+        # and only 1 Desulfo_greigite family represented solely by sub-GA context_rescued hit(s)
+        # (e.g. a weak magnetite MamE_Cter hitting MamE_Cter_greigite at 105-115 bits), suppress
+        # those isolated sub-GA greigite rescue hits so pure Magnetite MGCs stay subtype-clean.
+        cand_greigite_fams: Set[str] = set()
+        has_strict_greigite = False
+        for _, ctg_genes_c, _, _, q_slices_c in per_contig_candidates:
+            for q_c in q_slices_c:
+                for idx_c in q_c["hit_indices"]:
+                    h_c = all_hits[ctg_genes_c[idx_c].gene_id]
+                    if h_c.lineage == "Desulfo_greigite" or "greigite" in h_c.profile.lower():
+                        cand_greigite_fams.add(h_c.parent_family)
+                        if h_c.gene_id in strict_ids:
+                            has_strict_greigite = True
+        suppress_isolated_rescued_greigite = (not has_strict_greigite) and (len(cand_greigite_fams) == 1)
 
         for ctg_id, ctg_genes, total_ctg_genes, is_ctg_circular, qualifying_slices in per_contig_candidates:
 
@@ -451,6 +515,7 @@ class ClusterEngine:
                         prev["last_hit_idx"] = max(prev["last_hit_idx"], q["last_hit_idx"])
                         prev["first_hit_idx"] = min(prev["first_hit_idx"], q["first_hit_idx"])
                         prev["hit_indices"].extend(q["hit_indices"])
+                        prev["mag_indices"].extend(q["mag_indices"])
                         prev["origin_bridged"] = bool(prev.get("origin_bridged") or q.get("origin_bridged"))
                     else:
                         if both_origin_bridged and q["flank_start_idx"] <= prev["flank_end_idx"]:
@@ -466,15 +531,32 @@ class ClusterEngine:
                 sub_idx = len(all_subclusters) + 1
                 region_genes = ctg_genes[s["flank_start_idx"] : s["flank_end_idx"] + 1]
                 hit_idx_set = set(s["hit_indices"])
-                core_first = s["first_hit_idx"]
-                core_last = s["last_hit_idx"]
+                if suppress_isolated_rescued_greigite:
+                    suppressed_idxs = {
+                        idx_s for idx_s in hit_idx_set
+                        if ctg_genes[idx_s].gene_id not in strict_ids
+                        and (
+                            all_hits[ctg_genes[idx_s].gene_id].lineage == "Desulfo_greigite"
+                            or "greigite" in all_hits[ctg_genes[idx_s].gene_id].profile.lower()
+                        )
+                    }
+                    hit_idx_set -= suppressed_idxs
+                    mag_indices_s = [idx_s for idx_s in s["mag_indices"] if idx_s not in suppressed_idxs]
+                    if not mag_indices_s:
+                        continue
+                else:
+                    mag_indices_s = s["mag_indices"]
+                core_first = min(hit_idx_set)
+                core_last = max(hit_idx_set)
+                mag_first = min(mag_indices_s)
+                mag_last = max(mag_indices_s)
 
                 core_hits = []
                 acc_hits = []
                 iron_hits = []
 
-                # Only hits that passed synteny clustering (hit_indices) belong to core/accessory hits;
-                # iron_context (Feo) hits inside the core span are included, while distant unclustered
+                # Only hits that passed synteny clustering (hit_indices) belong to core/accessory/iron hits;
+                # additional iron_context (Feo) hits inside the core span are included, while distant unclustered
                 # hits that merely fall inside --flank remain unclustered context.
                 for ctg_idx in range(s["flank_start_idx"], s["flank_end_idx"] + 1):
                     g = ctg_genes[ctg_idx]
@@ -482,24 +564,32 @@ class ClusterEngine:
                         continue
                     h = all_hits[g.gene_id]
                     if ctg_idx in hit_idx_set:
+                        if (
+                            suppress_isolated_rescued_greigite
+                            and g.gene_id not in strict_ids
+                            and (h.lineage == "Desulfo_greigite" or "greigite" in h.profile.lower())
+                        ):
+                            continue
                         if h.role == "core":
                             core_hits.append(h)
                         elif h.role == "accessory":
                             acc_hits.append(h)
+                        elif h.role == "iron_context":
+                            iron_hits.append(h)
                     elif h.role == "iron_context" and core_first <= ctg_idx <= core_last:
                         iron_hits.append(h)
 
                 # Contig_Edge is decoupled from --flank and applies to linear contigs only:
-                # flagged iff a clustered magnetosome protein sits directly at the first or
+                # flagged iff a clustered non-Feo magnetosome protein sits directly at the first or
                 # last gene position on that contig (indicating potential truncation).
                 on_edge = (
                     not is_ctg_circular
-                    and (core_first == 0 or core_last == total_ctg_genes - 1)
+                    and (mag_first == 0 or mag_last == total_ctg_genes - 1)
                 )
                 start_bp = min(g.start for g in region_genes)
                 end_bp = max(g.end for g in region_genes)
-                core_start_bp = min(ctg_genes[i].start for i in s["hit_indices"])
-                core_end_bp = max(ctg_genes[i].end for i in s["hit_indices"])
+                core_start_bp = min(ctg_genes[i].start for i in mag_indices_s)
+                core_end_bp = max(ctg_genes[i].end for i in mag_indices_s)
 
                 sub = MGCSubcluster(
                     subcluster_id=f"{genome_name}_loc{sub_idx}",

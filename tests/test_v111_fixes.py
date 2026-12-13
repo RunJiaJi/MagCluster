@@ -326,7 +326,7 @@ def test_per_genome_tsv_and_faa_do_not_repeat_genome_name(tmp_path):
     )
     first_cols = tsv_lines[1].split("\t")
     assert first_cols[0] == "MGC"
-    assert first_cols[1] == "gene_00022"
+    assert first_cols[1] == "gene_00008"
     assert len(first_cols) == 16
     assert 0.5 <= float(first_cols[11]) <= 1.0
     assert 0.5 <= float(first_cols[12]) <= 1.0
@@ -335,7 +335,7 @@ def test_per_genome_tsv_and_faa_do_not_repeat_genome_name(tmp_path):
     assert first_cols[15] == "strict"
 
     faa_first = faa_text.splitlines()[0]
-    assert faa_first.startswith(">gene_00022 cluster=MGC family=MamY profile=MamY ")
+    assert faa_first.startswith(">gene_00008 cluster=MGC family=MamG profile=MamG_2_Mms5 ")
 
 
 def test_hmm_cov_seq_cov_and_min_hmm_cov_threshold(tmp_path):
@@ -363,9 +363,12 @@ def test_hmm_cov_seq_cov_and_min_hmm_cov_threshold(tmp_path):
     rows_def = (out_def / "cov_test_mgc_genes.tsv").read_text(encoding="utf-8").splitlines()[1:]
     assert [r.split("\t")[1] for r in rows_def] == ["full_mamK"]
 
-    # Lowering --min-hmm-cov to 0.2 retains both full_mamK and partial_mamK
+    # Lowering --min-hmm-cov and --min-seq-cov to 0.2 retains both full_mamK and partial_mamK
     out_low = tmp_path / "out_low"
-    res_low = run_cli("run", faa, "-o", out_low, "-s", "25", "--no-plot", "--min-hmm-cov", "0.2")
+    res_low = run_cli(
+        "run", faa, "-o", out_low, "-s", "25", "--no-plot",
+        "--min-hmm-cov", "0.2", "--min-seq-cov", "0.2",
+    )
     assert res_low.exit_code == 0
     rows_low = (out_low / "cov_test_mgc_genes.tsv").read_text(encoding="utf-8").splitlines()[1:]
     by_id = {r.split("\t")[1]: r.split("\t") for r in rows_low}

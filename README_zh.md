@@ -15,11 +15,15 @@
 
 ---
 
+## v1.3 新增了哪些功能？
+
+- **98 个结构域级紧凑磁小体 HMM 模型库（970 条跨门验证参考蛋白）**：新增短/长型 **`FeoA_1` / `FeoA_2`** 独立模型（717 株 MTB 全基因组中伴随 `FeoB` 的 `FeoA` 召回率由 **30.7% → 92.8%**），扩充浮霉菌胶黄铁矿代表、单序列模型（`Mad3`/`Mad18`/`Mae1`）与深分支门核心蛋白，717 株 MTB 全基因组检出率达 **710/717（99.02%）**，磁铁矿/胶黄铁矿跨亚型纯度 **368/368（100%）**。
+- **双向覆盖度护栏（`--min-seq-cov 0.40`）与亚型纯净度守护**：清除超长 `MamI`、超长 TPR `MamA` 及长短双峰 `MamE_Cter_greigite` 融合误标；解耦同家族亚型竞争，通过按 `GA` 分级缩放的救援底线 100% 阻断低分 CDF/`DmeF`，并抑制纯磁铁矿簇内孤立的低分胶黄铁矿误标。
+- **边缘截断基因、短型 `MamT_greigite` 与 `FeoAB` 伴随操纵子挽回**：自动豁免线性 contig 边缘截断基因与高分全长覆盖的短型 `MamT_greigite`（~685 aa），并在 GA 锚定 MGC 内吸纳 `FeoAB` 桥接/伴随操纵子（如趋磁螺菌 `FeoAB–MamF–MamG_2_Mms5`），同时在 40 个非 MTB 完整蛋白组（171,258 条蛋白）保持 **0.075 FP/基因组**（仅 3 条假阳性，**0/40 假 MGC**）。
+
 ## v1.2 新增了哪些功能？
 
-- **97 个结构域级紧凑磁小体 HMM 模型库**：基于 822 条结构域级审定参考蛋白重建，建库阶段引入稀疏 MSA 列修剪（所有 97 个模型长度均落在参考序列中位长的 `0.80–1.25×` 内，彻底修复早期模型膨胀）；将原嵌合模型 `MamO_domain` 拆分为 `MamO_Nter` / `MamO_Cter`，删除碎片嵌合模型 `MamT_greigite_partial`，并扩充了胶黄铁矿及拆分基因子家族模型。
-- **分家族标定 `GA / TC / NC` 双阈值 + 统计守护**：每个 HMM 均在文件头与 `rules.yaml` 中原生内嵌经 40 个非 MTB 完整 RefSeq 基因组（171,258 条蛋白）与交叉验证标定的 `(GA_seq, GA_dom)` 阈值，配合固定等效搜索空间（`--search-space-z 4000`，消除全基因组 vs 单条 contig 的 E-value 漂移）、单域独立显著性门槛（`--dom-ievalue 1e-3`）和成分偏置保护（`--max-bias-ratio 0.50`），在 40 个非 MTB 基因组上将非 Feo 假阳性降低 **99.78%**（33.60 → 0.075 FP/基因组，0 个假 MGC）。
-- **严格 `GA` 锚定 + MGC 共线邻域救援（`tier`: `strict` / `context_rescued`）**：簇外命中一律执行严格 `(GA_seq, GA_dom)` 过滤；在已被 `>= threshold` 个严格 `GA` 家族独立锚定的 MGC 内部，自动救援共线邻域内通过统计守护的远缘分化磁小体基因（并在表格 `tier` 列透明标注 `context_rescued`，可用 `--no-context-rescue` 关闭），在跨门深分支 MAG（如 Omnitrophota、Rifleibacteriota、Nitrospinota、Nitrospirota）上保持 **100%** 核心家族完整度。
+- **紧凑磁小体 HMM 建库与分家族 `GA / TC / NC` 双阈值标定**：引入稀疏 MSA 列修剪（所有模型长度均落在参考中位长 `0.80–1.25×` 内），将 `MamO_domain` 拆分为 `MamO_Nter`/`MamO_Cter`，内嵌经 40 个非 MTB 完整 RefSeq 基因组标定的 `(GA_seq, GA_dom)` 阈值，配合 `--search-space-z 4000`、`--dom-ievalue 1e-3`、`--max-bias-ratio 0.50` 与 GA 锚定共线邻域救援（`strict` / `context_rescued`，`--no-context-rescue` 可关闭），将非 MTB 假阳性降低 **99.78%**。
 
 ## v1.1 新增了哪些功能？
 
@@ -32,7 +36,7 @@
 
 - **一条命令搞定**：新版用 `magcluster run` 整合了以前繁琐的多个步骤，一键完成基因预测、HMM 比对、基因簇识别和绘图。
 - **不再依赖外部 Prokka**：内置原生 [Pyrodigal](https://github.com/althonos/pyrodigal) 进行快速基因预测，不需要再配置复杂的 Perl 环境和 BLAST 索引。
-- **97 个精细 HMM 模型**：覆盖 8 大磁小体蛋白家族（`Mam`、`Mms`、`Mad`、`Man`、`Mae`、`Maq`、`Mca`、`Feo`），使用 [PyHMMER](https://github.com/althonos/pyhmmer) 进行快速检索。
+- **98 个精细 HMM 模型**：覆盖 8 大磁小体蛋白家族（`Mam`、`Mms`、`Mad`、`Man`、`Mae`、`Maq`、`Mca`、`Feo`），使用 [PyHMMER](https://github.com/althonos/pyhmmer) 进行快速检索。
 - **支持多种输入格式**：支持带注释的 GenBank 文件（`.gbk`/`.gbff`）、未注释的核酸 Contig（`.fasta`/`.fna`/`.fa`），以及纯蛋白序列（`.faa`），同时支持 `.gz` 压缩文件。
 - **每个基因组独立出结果**：每个样本单独生成 `{genome}_mgc_genes.tsv` 和 `{genome}_magnetosome_proteins.faa`，不再混在一起。
 - **运行日志**（v1.0.1）：每次运行都会在输出目录保存 `magcluster.log`，事后可以回看参数、软件版本和每个基因组的结果。更新内容见 [CHANGELOG.md](https://github.com/RunJiaJi/MagCluster/blob/main/CHANGELOG.md)。
@@ -132,6 +136,7 @@ magcluster run [选项] 输入文件/文件夹...
 | `--evalue` | `-e` | `1e-5` | HMM 全序列比对的 E-value 阈值（≥ 0） |
 | `--score` | `-s` | 各模型的 `GA (seq/dom)` | HMM 比对的最小 bit score。不指定时使用 `rules.yaml` / `magnetosome.hmm` 中每个模型标定好的 `(ga_seq, ga_dom)`。显式指定后对所有模型统一使用该序列得分阈值（并关闭 `ga_dom`） |
 | `--min-hmm-cov` | | `0.5` | 通过 `dom-ievalue` 的结构域对 HMM 模型的最小覆盖比例阈值（`0.0 ~ 1.0`） |
+| `--min-seq-cov` | | `0.4` | 通过 `dom-ievalue` 的结构域对目标蛋白全长的最小覆盖比例阈值（`0.0 ~ 1.0`；非胶黄铁矿拆域 `*_Nter`/`*_Cter` 放宽至 `<= 0.25`；`0` 关闭） |
 | `--search-space-z` | | `4000` | 固定等效蛋白质组搜索空间（`Z` / `domZ`），保证全基因组与单条 contig 切片的 E-value 严格一致（设为 `0` 退回动态输入基因数） |
 | `--dom-ievalue` | | `1e-3` | 单个结构域的独立 E-value（`i-Evalue`）上限，用于拦截多段弱重复凑分 |
 | `--max-bias-ratio` | | `0.5` | 成分偏置占比上限 `bias / (score + bias)`（`M >= 120`；短跨膜模型 `M < 120` 自动放宽至 `>= 0.70`；`1.0` 为关闭） |
@@ -166,7 +171,7 @@ magcluster clinker [选项] [输入文件/文件夹...]
 - 包含 `.gbk` 文件的文件夹（例如 `results/clusters_gbk/`）；
 - `magcluster run` 的输出根目录（会自动识别并读取其中的 `clusters_gbk/` 子目录）。
 
-由 MagCluster 切片生成的 `.gbk` 文件已自带家族与模型注释，绘图时无需重跑 HMM 比对；若传入外部第三方 GenBank 文件（无 MagCluster `/note` 注释），程序会自动对其中的 CDS 运行内置 97 个磁小体 HMM 模型完成家族上色。
+由 MagCluster 切片生成的 `.gbk` 文件已自带家族与模型注释，绘图时无需重跑 HMM 比对；若传入外部第三方 GenBank 文件（无 MagCluster `/note` 注释），程序会自动对其中的 CDS 运行内置 98 个磁小体 HMM 模型完成家族上色。
 
 | 参数 | 别名 | 默认值 | 作用说明 |
 | :--- | :--- | :--- | :--- |
@@ -196,7 +201,7 @@ magcluster clinker results/ -l tree_order.txt -o tree_mgc.html --batch-size 0 --
 
 ### `magcluster db`
 
-查看内置参考数据库信息、10 个核心判定家族，以及全部 97 个 HMM 模型的参考序列数、中位长度和分家族 `GA (seq/dom)` 阈值：
+查看内置参考数据库信息、10 个核心判定家族，以及全部 98 个 HMM 模型的参考序列数、中位长度和分家族 `GA (seq/dom)` 阈值：
 
 ```bash
 magcluster db

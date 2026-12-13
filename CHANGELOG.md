@@ -2,6 +2,40 @@
 
 All notable changes to MagCluster are documented here.
 
+## [1.3.1] - 2026-12-13
+
+Precision refinement release following full 717-MTB genome evaluation of `v1.3.0`: standardizes short/long `FeoA` profile naming (`FeoA_1` / `FeoA_2`), eliminates bimodal super-long `MamE_Cter_greigite` fusion hits and isolated sub-GA `MamE_Cter_greigite` calls in pure Magnetite MGCs, and recovers shorter high-scoring `MamT_greigite` isoforms (~685 aa).
+
+### Changed
+- **Standardized `FeoA` profile naming**: Renamed short `FeoA` (`M=79`) to **`FeoA_1`** and long `FeoA_long` (`M=246`) to **`FeoA_2`** (matching existing `Mad10_1`/`Mad10_2` and `MamG_1`/`MamG_2_Mms5` short/long conventions; canonical core `MamI` retains its name).
+- **Scoped split-domain `seq_cov` relaxation strictly to non-greigite profiles**: `_is_domain_subprofile` now applies `<= 0.25` relaxation only to split profiles that have a full-length counterpart (`MamE`/`MamO`/`Man5` `*_Nter`/`*_Cter`), restoring standard `--min-seq-cov` (`0.40`) on standalone `MamE_Cter_greigite` / `MamE_Nter_greigite` to filter 850–983 aa fusion proteins (`seq_cov ~ 0.29`).
+- **Eliminated isolated `MamE_Cter_greigite` cross-annotations in Magnetite MGCs**:
+  - Raised synteny rescue floor for high-GA `Desulfo_greigite` profiles (`GA_seq >= 100`) to `0.60 × GA_seq` (`MamE_Cter_greigite`: `81.5 → 108.6`; `MamB_greigite`: `101.5 → 135.3`).
+  - Added cross-lineage promotion guard in `_select_best_family_hit` so a low-GA non-greigite `strict` hit (e.g. `MamE_Cter`) cannot promote a far-below-GA `Desulfo_greigite` hit (`< 0.75 × GA_seq`) to `strict`.
+  - Relaxed single-domain rescue floor for multi-domain `*_full` profiles (`GA_seq - GA_dom >= 50`, e.g. `MamE_full`) to `0.30 × GA_dom`, preventing divergent two-domain full-length `MamE` from falling back to `MamE_Cter_greigite`.
+  - Added biological consistency guard in `ClusterEngine` suppressing isolated sub-GA (`context_rescued`) `Desulfo_greigite` hits inside MGCs that have zero `strict` greigite hits and no other greigite family.
+- **Giant fusion HMM short-isoform recovery**: Added high-score full-sequence-coverage exemption (`hmm.M >= 600`, `score >= 300`, `seq_cov >= 0.90`, `hmm_cov >= 0.35`, `dom_ievalue <= 1e-10`) so bona fide ~685 aa `MamT_greigite` isoforms (`score ~ 839`, `seq_cov = 0.99`) are annotated cleanly as `strict` `MamT_greigite` instead of falling back to `MamE_Cter_greigite`.
+
+## [1.3.0] - 2026-12-13
+
+Real-world 717-MTB benchmark refinement release combining search/clustering rule upgrades with an expanded **98-profile compact magnetosome HMM library** (970 curated reference proteins) and hard-negative recalibration. Across 706 multi-phylum MTB MGC benchmarks, increases `FeoA`/`FeoA_long` recall alongside `FeoB` from **30.7% → 84.4%**, eliminates **100%** of low-score CDF/DmeF (`<100` bits) and super-long `MamI` false positives, cuts non-greigite `MamE_Nter_greigite` cross-annotation by **97.3%**, boosts Planctomycetota greigite subtype consistency (+41.1%) and deep-branching core recall (`Bdellovibrionota` +1.41 strict core families/MGC), while maintaining **0.075 FP/genome** (3 FPs across 171,258 proteins, **0/40** false MGCs) on 40 non-MTB RefSeq complete proteomes.
+
+### Added
+- **Expanded 98-profile compact HMM database** (970 curated reference proteins; +148 verified cross-phylum sequences across 76 parent families; 100% pass `[0.80×, 1.25×]` compactness QC and `368/368` (100%) magnetite vs. greigite subtype purity QC):
+  - Added dedicated **`FeoA_long`** (`M=246`, 21 sequences) alongside expanded short **`FeoA`** (`+11`), raising `FeoA` recall alongside `FeoB` from 30.7% to 84.4%.
+  - Expanded verified singleton models (**`Mad3`** `1→7`, **`Mad18`** `1→2`, **`Mae1`** `1→2`), Planctomycetota greigite representatives (`+19`), and deep-branching magnetite core proteins (`+89` across `Omnitrophota`, `Hydrogenedentota`, `Myxococcota_A`, `Bdellovibrionota`, `Elusimicrobiota`, `Nitrospinota_A`, and `Planctomycetota`).
+  - Recalibrated all 98 `(GA_seq, GA_dom)`, `TC`, and `NC` cutoffs against 40 non-MTB RefSeq proteomes plus verified `DmeF` hard negatives, with wider clean-separation safety margins (up to `+25 bits`) for housekeeping-domain families.
+- **Bidirectional sequence coverage guard (`--min-seq-cov`, default `0.40`)**:
+  - Rejects giant multi-domain false positives (e.g., 600–1200 aa TPR `MamA`-like proteins and super-long `MamI`), while automatically relaxing split-domain sub-profiles (`*_Nter`/`*_Cter`) to `<= 0.25` and short `FeoA` to `<= 0.20` (`0.0` disables).
+- **Linear contig-edge truncated gene exemption**:
+  - Recovers partial magnetosome genes truncated at linear contig boundaries (`gene_index == 0 / N-1`) or flagged `partial=True` by Pyrodigal when `hmm_cov >= 0.25`, `seq_cov >= 0.70`, `dom_ievalue <= 1e-6`, and `score >= max(35.0, rescue_floor)`.
+
+### Changed
+- **Decoupled same-family subtype competition**: Within a winning `parent_family`, once any coverage-passing sub-profile meets `strict` GA, the highest-scoring subtype wins as `strict` (preventing lower-GA subtypes such as `MamE_Nter_greigite` from hijacking higher-scoring `MamE_full`/`MamE_Nter`, while preserving split-domain priority over incomplete `*_full` matches).
+- **Coverage-first, leak-proof cross-family locking**: Only coverage-passing hits compete for the gene's winning `parent_family` (stopping low-coverage partial hits to giant chimeric HMMs such as `MamT_greigite` or `MamD` from shadowing valid full-length `MamP`/`Mms6` hits), while locking `parent_family` prior to elevated per-family rescue floors (preventing rejected low-score CDFs from leaking into low-GA singleton `Mae6`).
+- **GA-scaled synteny rescue floors**: `rescue_score_for` scales at `0.45 × GA_seq` (and `0.45 × GA_dom` when `GA_dom > 25.0`), floored at `25.0` and capped at `GA_seq`, blocking `DmeF`/low-score CDFs inside MGCs while retaining divergent core proteins (e.g., `MSR-1 MamM_like` and Planctomycetota `MamL`/`MamM`).
+- **`FeoAB` syntenic bridging & companion operon absorption**: Strict `FeoA`/`FeoA_long`/`FeoB` hits now bridge adjacent sub-operons (`MamXYZ–FeoAB–MamF–MamG`) and allow companion `>= 2` non-Feo + `FeoAB` operons (e.g., `MSR-1` `FeoAB–MamF–MamG_2_Mms5`) to enter confirmed GA-anchored MGCs without ever relaxing the primary non-Feo MGC anchor gate or altering `Contig_Edge` semantics.
+
 ## [1.2.0] - 2026-12-10
 
 Major homology-threshold, HMM database, and synteny-aware rescue release. Reduces whole-genome non-MTB single-protein false positives by **99.78%** (33.60 → 0.075 FP/genome across 40 non-MTB RefSeq complete proteomes, 171,258 proteins; 0/40 false MGCs) while preserving **100%** core-family recall across 22 independent multi-phylum MTB genomes, eliminating slice-dependent E-value drift (`36.07×` → `1.000000×`), and running 1.4–1.8× faster with zero new dependencies.

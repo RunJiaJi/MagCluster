@@ -30,6 +30,7 @@ from .core.search import (
     DEFAULT_MAX_BIAS_RATIO,
     DEFAULT_SCORE_CUTOFF,
     DEFAULT_SEARCH_SPACE_Z,
+    DEFAULT_SEQ_COV_CUTOFF,
     MagnetosomeSearcher,
 )
 from .data import get_hmm_path, load_rules
@@ -334,6 +335,12 @@ def run_pipeline(
         min=0.0, max=1.0,
         help="Minimum fraction of the HMM profile covered by the alignment (0-1)."
     ),
+    min_seq_cov: float = typer.Option(
+        DEFAULT_SEQ_COV_CUTOFF,
+        "--min-seq-cov",
+        min=0.0, max=1.0,
+        help="Minimum fraction of the target protein covered by the alignment (0-1; split *_Nter/*_Cter relax to <=0.25; 0 disables)."
+    ),
     search_space_z: int = typer.Option(
         DEFAULT_SEARCH_SPACE_Z,
         "--search-space-z",
@@ -483,9 +490,10 @@ def run_pipeline(
             start_time=start_time, inputs=inputs, expanded_files=expanded_files,
             skipped_files=skipped_files, duplicate_files=duplicate_files, removed=removed,
             outdir=outdir, log_file=log_file, threads=threads, evalue=evalue, score=score,
-            min_hmm_cov=min_hmm_cov, search_space_z=search_space_z, dom_ievalue=dom_ievalue,
-            max_bias_ratio=max_bias_ratio, no_context_rescue=no_context_rescue, max_gap=max_gap,
-            threshold=threshold, flank=flank, meta=meta, identity=identity, batch_size=batch_size,
+            min_hmm_cov=min_hmm_cov, min_seq_cov=min_seq_cov, search_space_z=search_space_z,
+            dom_ievalue=dom_ievalue, max_bias_ratio=max_bias_ratio,
+            no_context_rescue=no_context_rescue, max_gap=max_gap, threshold=threshold,
+            flank=flank, meta=meta, identity=identity, batch_size=batch_size,
             clinker_opts=clinker_opts, static_plot=static_plot, no_plot=no_plot, force=force,
         )
     except BaseException as e:
@@ -500,7 +508,7 @@ def run_pipeline(
 
 def _run_genomes(
     *, start_time, inputs, expanded_files, skipped_files, duplicate_files, removed,
-    outdir, log_file, threads, evalue, score, min_hmm_cov, search_space_z, dom_ievalue,
+    outdir, log_file, threads, evalue, score, min_hmm_cov, min_seq_cov, search_space_z, dom_ievalue,
     max_bias_ratio, no_context_rescue, max_gap, threshold, flank, meta,
     identity, batch_size, clinker_opts, static_plot, no_plot, force,
 ) -> int:
@@ -525,6 +533,7 @@ def _run_genomes(
         ("score", f"{score:g} (explicit, applied to all profiles)" if score is not None
                   else f"per-profile calibrated GA (seq/dom) from rules.yaml (fallback {DEFAULT_SCORE_CUTOFF:g})"),
         ("min_hmm_cov", f"{min_hmm_cov:g}"),
+        ("min_seq_cov", f"{min_seq_cov:g}" + (" (split *_Nter/*_Cter <=0.25)" if min_seq_cov > 0 else " (disabled)")),
         ("search_space_z", f"{search_space_z} (fixed Z/domZ)" if search_space_z > 0 else "0 (dynamic input gene count)"),
         ("dom_ievalue", f"{dom_ievalue:g}"),
         ("max_bias_ratio", f"{max_bias_ratio:g}" + (" (disabled)" if max_bias_ratio >= 1.0 else " (short M<120 relaxed to >=0.70)")),
@@ -568,6 +577,7 @@ def _run_genomes(
         evalue_cutoff=evalue,
         score_cutoff=score,
         hmm_cov_cutoff=min_hmm_cov,
+        seq_cov_cutoff=min_seq_cov,
         search_space_z=search_space_z,
         dom_ievalue_cutoff=dom_ievalue,
         max_bias_ratio=max_bias_ratio,

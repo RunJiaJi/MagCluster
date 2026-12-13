@@ -8,7 +8,7 @@
 #   - profiles.<name>.n_reference_seqs / median_length (displayed by `magcluster db`)
 # Informational only (figures use FAMILY_COLOR_PALETTE in clinker_export.py):
 #   - profiles.<name>.color
-version: 1.2.0
+version: 1.3.1
 core_families:
 - MamA
 - MamB
@@ -21,20 +21,34 @@ core_families:
 - MamP
 - MamQ
 profiles:
-  FeoA:
+  FeoA_1:
     parent_family: FeoA
     role: iron_context
     lineage: Iron_context
     color: '#6C757D'
     trusted_cutoff: 20.0
-    n_reference_seqs: 11
-    median_length: 84
+    n_reference_seqs: 22
+    median_length: 82
     ga_seq: 20.0
     ga_dom: 18.0
     nc_seq: 0.0
     nc_dom: 0.0
-    tc_seq: 57.0
-    tc_dom: 57.0
+    tc_seq: 69.5
+    tc_dom: 69.0
+  FeoA_2:
+    parent_family: FeoA
+    role: iron_context
+    lineage: Iron_context
+    color: '#6C757D'
+    trusted_cutoff: 25.0
+    n_reference_seqs: 21
+    median_length: 248
+    ga_seq: 25.0
+    ga_dom: 22.0
+    nc_seq: 0.0
+    nc_dom: 0.0
+    tc_seq: 197.0
+    tc_dom: 197.0
   FeoB:
     parent_family: FeoB
     role: iron_context
@@ -167,14 +181,14 @@ profiles:
     lineage: Desulfo_Mad
     color: '#2A9D8F'
     trusted_cutoff: 25.0
-    n_reference_seqs: 1
+    n_reference_seqs: 2
     median_length: 173
     ga_seq: 25.0
     ga_dom: 22.0
     nc_seq: 0.0
     nc_dom: 0.0
-    tc_seq: 389.5
-    tc_dom: 389.5
+    tc_seq: 83.0
+    tc_dom: 83.0
   Mad19:
     parent_family: Mad19
     role: accessory
@@ -299,20 +313,20 @@ profiles:
     ga_dom: 22.0
     nc_seq: 0.0
     nc_dom: 0.0
-    tc_seq: 100.5
-    tc_dom: 100.5
+    tc_seq: 101.0
+    tc_dom: 101.0
   Mad27:
     parent_family: Mad27
     role: accessory
     lineage: Desulfo_Mad
     color: '#2A9D8F'
-    trusted_cutoff: 332.0
+    trusted_cutoff: 25.0
     n_reference_seqs: 6
     median_length: 424
-    ga_seq: 332.0
-    ga_dom: 182.5
-    nc_seq: 322.0
-    nc_dom: 320.5
+    ga_seq: 25.0
+    ga_dom: 22.0
+    nc_seq: 0.0
+    nc_dom: 0.0
     tc_seq: 485.0
     tc_dom: 484.5
   Mad28:
@@ -349,14 +363,14 @@ profiles:
     lineage: Desulfo_Mad
     color: '#2A9D8F'
     trusted_cutoff: 18.0
-    n_reference_seqs: 1
-    median_length: 48
+    n_reference_seqs: 7
+    median_length: 43
     ga_seq: 18.0
     ga_dom: 16.0
     nc_seq: 0.0
     nc_dom: 0.0
-    tc_seq: 118.5
-    tc_dom: 118.5
+    tc_seq: 40.0
+    tc_dom: 40.0
   Mad31:
     parent_family: Mad31
     role: accessory
@@ -404,12 +418,12 @@ profiles:
     role: accessory
     lineage: Desulfo_Mad
     color: '#2A9D8F'
-    trusted_cutoff: 81.0
+    trusted_cutoff: 72.5
     n_reference_seqs: 4
     median_length: 288
-    ga_seq: 81.0
-    ga_dom: 44.5
-    nc_seq: 71.0
+    ga_seq: 72.5
+    ga_dom: 40.0
+    nc_seq: 62.5
     nc_dom: 62.5
     tc_seq: 415.0
     tc_dom: 415.0
@@ -446,13 +460,13 @@ profiles:
     role: accessory
     lineage: Desulfo_Mad
     color: '#2A9D8F'
-    trusted_cutoff: 62.5
+    trusted_cutoff: 49.0
     n_reference_seqs: 4
     median_length: 141
-    ga_seq: 62.5
-    ga_dom: 34.5
-    nc_seq: 52.5
-    nc_dom: 42.5
+    ga_seq: 49.0
+    ga_dom: 27.0
+    nc_seq: 39.0
+    nc_dom: 32.0
     tc_seq: 177.0
     tc_dom: 177.0
   Mae1:
@@ -461,14 +475,14 @@ profiles:
     lineage: Environmental_Mae
     color: '#8338EC'
     trusted_cutoff: 25.0
-    n_reference_seqs: 1
+    n_reference_seqs: 2
     median_length: 189
     ga_seq: 25.0
     ga_dom: 22.0
     nc_seq: 0.0
     nc_dom: 0.0
-    tc_seq: 434.5
-    tc_dom: 434.5
+    tc_seq: 55.5
+    tc_dom: 55.0
   Mae2:
     parent_family: Mae2
     role: accessory
@@ -558,53 +572,53 @@ profiles:
     role: core
     lineage: Alpha_classical
     color: '#E63946'
-    trusted_cutoff: 104.0
-    n_reference_seqs: 28
-    median_length: 217
-    ga_seq: 104.0
-    ga_dom: 104.0
-    nc_seq: 296.5
-    nc_dom: 102.0
-    tc_seq: 303.5
-    tc_dom: 105.5
+    trusted_cutoff: 116.5
+    n_reference_seqs: 38
+    median_length: 219
+    ga_seq: 116.5
+    ga_dom: 116.5
+    nc_seq: 343.5
+    nc_dom: 116.5
+    tc_seq: 292.5
+    tc_dom: 117.0
   MamA_greigite:
     parent_family: MamA
     role: core
     lineage: Desulfo_greigite
     color: '#B5179E'
-    trusted_cutoff: 194.5
-    n_reference_seqs: 7
-    median_length: 227
-    ga_seq: 194.5
-    ga_dom: 80.5
-    nc_seq: 184.5
-    nc_dom: 72.5
-    tc_seq: 289.5
-    tc_dom: 289.0
+    trusted_cutoff: 197.5
+    n_reference_seqs: 11
+    median_length: 223
+    ga_seq: 197.5
+    ga_dom: 88.5
+    nc_seq: 173.5
+    nc_dom: 80.5
+    tc_seq: 270.0
+    tc_dom: 270.0
   MamB:
     parent_family: MamB
     role: core
     lineage: Alpha_classical
     color: '#E63946'
-    trusted_cutoff: 262.0
-    n_reference_seqs: 27
-    median_length: 296
-    ga_seq: 262.0
-    ga_dom: 144.0
-    nc_seq: 252.0
-    nc_dom: 251.5
-    tc_seq: 318.0
-    tc_dom: 318.0
+    trusted_cutoff: 283.5
+    n_reference_seqs: 37
+    median_length: 297
+    ga_seq: 283.5
+    ga_dom: 156.0
+    nc_seq: 270.0
+    nc_dom: 269.5
+    tc_seq: 325.0
+    tc_dom: 325.0
   MamB_greigite:
     parent_family: MamB
     role: core
     lineage: Desulfo_greigite
     color: '#B5179E'
-    trusted_cutoff: 210.5
+    trusted_cutoff: 225.5
     n_reference_seqs: 7
     median_length: 307
-    ga_seq: 210.5
-    ga_dom: 116.0
+    ga_seq: 225.5
+    ga_dom: 124.0
     nc_seq: 200.5
     nc_dom: 200.5
     tc_seq: 507.5
@@ -670,57 +684,57 @@ profiles:
     role: core
     lineage: Desulfo_greigite
     color: '#B5179E'
-    trusted_cutoff: 140.5
-    n_reference_seqs: 7
-    median_length: 336
-    ga_seq: 140.5
-    ga_dom: 77.0
-    nc_seq: 130.5
-    nc_dom: 130.0
-    tc_seq: 427.0
-    tc_dom: 367.5
+    trusted_cutoff: 181.0
+    n_reference_seqs: 11
+    median_length: 332
+    ga_seq: 181.0
+    ga_dom: 99.5
+    nc_seq: 156.0
+    nc_dom: 155.5
+    tc_seq: 354.0
+    tc_dom: 344.0
   MamE_Nter:
     parent_family: MamE
     role: core
     lineage: Alpha_classical
     color: '#E63946'
-    trusted_cutoff: 232.0
-    n_reference_seqs: 11
-    median_length: 298
-    ga_seq: 232.0
-    ga_dom: 127.5
-    nc_seq: 222.0
-    nc_dom: 221.0
-    tc_seq: 316.0
-    tc_dom: 316.0
+    trusted_cutoff: 240.5
+    n_reference_seqs: 17
+    median_length: 292
+    ga_seq: 240.5
+    ga_dom: 132.5
+    nc_seq: 250.0
+    nc_dom: 250.0
+    tc_seq: 252.0
+    tc_dom: 251.5
   MamE_Nter_greigite:
     parent_family: MamE
     role: core
     lineage: Desulfo_greigite
     color: '#B5179E'
-    trusted_cutoff: 198.0
-    n_reference_seqs: 7
+    trusted_cutoff: 241.5
+    n_reference_seqs: 11
     median_length: 309
-    ga_seq: 198.0
-    ga_dom: 109.0
-    nc_seq: 188.0
-    nc_dom: 187.5
-    tc_seq: 466.0
-    tc_dom: 466.0
+    ga_seq: 241.5
+    ga_dom: 133.0
+    nc_seq: 216.5
+    nc_dom: 215.5
+    tc_seq: 436.5
+    tc_dom: 436.5
   MamE_full:
     parent_family: MamE
     role: core
     lineage: Alpha_classical
     color: '#E63946'
-    trusted_cutoff: 397.5
-    n_reference_seqs: 26
+    trusted_cutoff: 420.5
+    n_reference_seqs: 30
     median_length: 728
-    ga_seq: 397.5
-    ga_dom: 270.5
-    nc_seq: 387.5
-    nc_dom: 262.5
-    tc_seq: 549.5
-    tc_dom: 296.0
+    ga_seq: 420.5
+    ga_dom: 277.5
+    nc_seq: 400.5
+    nc_dom: 276.5
+    tc_seq: 481.0
+    tc_dom: 311.5
   MamF:
     parent_family: MamF
     role: accessory
@@ -768,11 +782,11 @@ profiles:
     role: accessory
     lineage: Alpha_classical
     color: '#E63946'
-    trusted_cutoff: 44.5
+    trusted_cutoff: 59.5
     n_reference_seqs: 15
     median_length: 431
-    ga_seq: 44.5
-    ga_dom: 24.5
+    ga_seq: 59.5
+    ga_dom: 33.0
     nc_seq: 34.5
     nc_dom: 34.0
     tc_seq: 615.5
@@ -782,15 +796,15 @@ profiles:
     role: core
     lineage: Alpha_classical
     color: '#E63946'
-    trusted_cutoff: 38.5
-    n_reference_seqs: 25
+    trusted_cutoff: 46.0
+    n_reference_seqs: 35
     median_length: 69
-    ga_seq: 38.5
-    ga_dom: 21.5
-    nc_seq: 29.0
-    nc_dom: 28.5
-    tc_seq: 68.0
-    tc_dom: 68.0
+    ga_seq: 46.0
+    ga_dom: 25.0
+    nc_seq: 40.5
+    nc_dom: 40.5
+    tc_seq: 61.0
+    tc_dom: 61.0
   MamI_2:
     parent_family: MamI
     role: core
@@ -824,15 +838,15 @@ profiles:
     role: core
     lineage: Desulfo_greigite
     color: '#B5179E'
-    trusted_cutoff: 33.5
-    n_reference_seqs: 7
+    trusted_cutoff: 42.0
+    n_reference_seqs: 8
     median_length: 75
-    ga_seq: 33.5
-    ga_dom: 18.5
-    nc_seq: 23.5
-    nc_dom: 23.5
-    tc_seq: 124.0
-    tc_dom: 124.0
+    ga_seq: 42.0
+    ga_dom: 23.0
+    nc_seq: 32.5
+    nc_dom: 32.0
+    tc_seq: 70.0
+    tc_dom: 70.0
   MamI_5_greigite:
     parent_family: MamI
     role: core
@@ -866,53 +880,53 @@ profiles:
     role: core
     lineage: Alpha_classical
     color: '#E63946'
-    trusted_cutoff: 241.5
-    n_reference_seqs: 29
-    median_length: 347
-    ga_seq: 241.5
-    ga_dom: 133.0
-    nc_seq: 231.5
-    nc_dom: 231.0
-    tc_seq: 382.0
-    tc_dom: 382.0
+    trusted_cutoff: 260.0
+    n_reference_seqs: 35
+    median_length: 351
+    ga_seq: 260.0
+    ga_dom: 143.0
+    nc_seq: 235.0
+    nc_dom: 234.5
+    tc_seq: 367.0
+    tc_dom: 367.0
   MamL:
     parent_family: MamL
     role: core
     lineage: Alpha_classical
     color: '#E63946'
-    trusted_cutoff: 43.0
-    n_reference_seqs: 20
-    median_length: 78
-    ga_seq: 43.0
-    ga_dom: 24.0
-    nc_seq: 37.0
-    nc_dom: 37.0
-    tc_seq: 61.5
-    tc_dom: 61.5
+    trusted_cutoff: 48.0
+    n_reference_seqs: 29
+    median_length: 81
+    ga_seq: 48.0
+    ga_dom: 26.5
+    nc_seq: 45.5
+    nc_dom: 45.0
+    tc_seq: 52.5
+    tc_dom: 52.0
   MamM:
     parent_family: MamM
     role: core
     lineage: Alpha_classical
     color: '#E63946'
-    trusted_cutoff: 234.5
-    n_reference_seqs: 23
-    median_length: 314
-    ga_seq: 234.5
-    ga_dom: 129.0
-    nc_seq: 224.5
-    nc_dom: 224.0
-    tc_seq: 324.5
-    tc_dom: 324.0
+    trusted_cutoff: 254.5
+    n_reference_seqs: 33
+    median_length: 307
+    ga_seq: 254.5
+    ga_dom: 140.0
+    nc_seq: 240.0
+    nc_dom: 239.5
+    tc_seq: 299.5
+    tc_dom: 299.0
   MamMB_greigite:
     parent_family: MamB
     role: core
     lineage: Desulfo_greigite
     color: '#B5179E'
-    trusted_cutoff: 128.0
+    trusted_cutoff: 143.0
     n_reference_seqs: 9
     median_length: 316
-    ga_seq: 128.0
-    ga_dom: 70.5
+    ga_seq: 143.0
+    ga_dom: 78.5
     nc_seq: 118.0
     nc_dom: 117.5
     tc_seq: 405.0
@@ -922,11 +936,11 @@ profiles:
     role: accessory
     lineage: Alpha_classical
     color: '#E63946'
-    trusted_cutoff: 251.5
+    trusted_cutoff: 266.5
     n_reference_seqs: 11
     median_length: 437
-    ga_seq: 251.5
-    ga_dom: 138.5
+    ga_seq: 266.5
+    ga_dom: 146.5
     nc_seq: 241.5
     nc_dom: 239.5
     tc_seq: 427.5
@@ -936,25 +950,25 @@ profiles:
     role: core
     lineage: Alpha_classical
     color: '#E63946'
-    trusted_cutoff: 152.0
-    n_reference_seqs: 6
-    median_length: 356
-    ga_seq: 152.0
-    ga_dom: 83.5
-    nc_seq: 142.0
-    nc_dom: 141.5
-    tc_seq: 331.5
-    tc_dom: 331.0
+    trusted_cutoff: 213.0
+    n_reference_seqs: 15
+    median_length: 307
+    ga_seq: 213.0
+    ga_dom: 117.0
+    nc_seq: 203.0
+    nc_dom: 202.5
+    tc_seq: 263.0
+    tc_dom: 263.0
   MamO_Nter:
     parent_family: MamO
     role: core
     lineage: Alpha_classical
     color: '#E63946'
-    trusted_cutoff: 100.0
+    trusted_cutoff: 115.0
     n_reference_seqs: 5
     median_length: 285
-    ga_seq: 100.0
-    ga_dom: 55.0
+    ga_seq: 115.0
+    ga_dom: 63.0
     nc_seq: 90.0
     nc_dom: 89.5
     tc_seq: 252.5
@@ -964,25 +978,25 @@ profiles:
     role: core
     lineage: Alpha_classical
     color: '#E63946'
-    trusted_cutoff: 40.0
-    n_reference_seqs: 17
-    median_length: 637
-    ga_seq: 40.0
+    trusted_cutoff: 25.0
+    n_reference_seqs: 19
+    median_length: 643
+    ga_seq: 25.0
     ga_dom: 22.0
-    nc_seq: 30.0
-    nc_dom: 29.5
-    tc_seq: 627.0
-    tc_dom: 426.0
+    nc_seq: 0.0
+    nc_dom: 0.0
+    tc_seq: 639.5
+    tc_dom: 400.5
   MamO_greigite:
     parent_family: MamO
     role: core
     lineage: Desulfo_greigite
     color: '#B5179E'
-    trusted_cutoff: 204.5
+    trusted_cutoff: 219.5
     n_reference_seqs: 8
     median_length: 279
-    ga_seq: 204.5
-    ga_dom: 112.5
+    ga_seq: 219.5
+    ga_dom: 121.0
     nc_seq: 194.5
     nc_dom: 194.0
     tc_seq: 408.5
@@ -993,42 +1007,42 @@ profiles:
     lineage: Alpha_classical
     color: '#E63946'
     trusted_cutoff: 25.0
-    n_reference_seqs: 23
+    n_reference_seqs: 26
     median_length: 305
     ga_seq: 25.0
     ga_dom: 22.0
     nc_seq: 0.0
     nc_dom: 0.0
-    tc_seq: 137.0
-    tc_dom: 130.5
+    tc_seq: 111.0
+    tc_dom: 67.5
   MamQ:
     parent_family: MamQ
     role: core
     lineage: Alpha_classical
     color: '#E63946'
-    trusted_cutoff: 146.5
-    n_reference_seqs: 31
-    median_length: 270
-    ga_seq: 146.5
-    ga_dom: 80.5
-    nc_seq: 168.5
-    nc_dom: 168.0
-    tc_seq: 168.5
-    tc_dom: 172.5
+    trusted_cutoff: 159.5
+    n_reference_seqs: 41
+    median_length: 254
+    ga_seq: 159.5
+    ga_dom: 88.0
+    nc_seq: 183.5
+    nc_dom: 183.5
+    tc_seq: 185.0
+    tc_dom: 184.5
   MamQ_greigite:
     parent_family: MamQ
     role: core
     lineage: Desulfo_greigite
     color: '#B5179E'
-    trusted_cutoff: 112.5
-    n_reference_seqs: 6
-    median_length: 239
-    ga_seq: 112.5
-    ga_dom: 62.0
-    nc_seq: 102.5
-    nc_dom: 102.0
-    tc_seq: 311.0
-    tc_dom: 311.0
+    trusted_cutoff: 130.0
+    n_reference_seqs: 8
+    median_length: 245
+    ga_seq: 130.0
+    ga_dom: 71.5
+    nc_seq: 120.0
+    nc_dom: 120.0
+    tc_seq: 294.5
+    tc_dom: 294.0
   MamR:
     parent_family: MamR
     role: accessory
@@ -1077,14 +1091,14 @@ profiles:
     lineage: Desulfo_greigite
     color: '#B5179E'
     trusted_cutoff: 25.0
-    n_reference_seqs: 6
-    median_length: 1272
+    n_reference_seqs: 10
+    median_length: 1239
     ga_seq: 25.0
     ga_dom: 22.0
     nc_seq: 0.0
     nc_dom: 0.0
-    tc_seq: 1184.0
-    tc_dom: 425.0
+    tc_seq: 1099.5
+    tc_dom: 342.5
   MamU:
     parent_family: MamU
     role: accessory
@@ -1328,13 +1342,13 @@ profiles:
     role: accessory
     lineage: Alpha_Mms
     color: '#F4A261'
-    trusted_cutoff: 81.0
+    trusted_cutoff: 25.0
     n_reference_seqs: 5
     median_length: 348
-    ga_seq: 81.0
-    ga_dom: 44.5
-    nc_seq: 71.0
-    nc_dom: 68.5
+    ga_seq: 25.0
+    ga_dom: 22.0
+    nc_seq: 0.0
+    nc_dom: 0.0
     tc_seq: 419.0
     tc_dom: 419.0
   Mms48:

@@ -15,7 +15,7 @@ def test_hmm_and_rules_inventory_consistent():
         h.name.decode() if isinstance(h.name, bytes) else str(h.name)
         for h in hmms
     ]
-    assert len(hmm_names) == len(set(hmm_names)) == 97
+    assert len(hmm_names) == len(set(hmm_names)) == 98
     assert set(hmm_names) == set(profiles.keys())
     # Deprecated / chimeric profiles removed in v1.2 database curation
     assert "MamE_greigite" not in profiles
@@ -76,9 +76,12 @@ def test_curated_split_profiles_metadata_and_palette():
         "MamO_Nter": ("MamO", "core", "Alpha_classical", "mam"),
         "MamO_Cter": ("MamO", "core", "Alpha_classical", "mam"),
         "MamT_greigite": ("MamT", "accessory", "Desulfo_greigite", "mam"),
+        "FeoA_1": ("FeoA", "iron_context", "Iron_context", "feo"),
+        "FeoA_2": ("FeoA", "iron_context", "Iron_context", "feo"),
         "Mad10_1": ("Mad10", "accessory", "Desulfo_Mad", "mad"),
         "Mad10_2": ("Mad10", "accessory", "Desulfo_Mad", "mad"),
     }
+    assert "FeoA" not in profiles and "FeoA_long" not in profiles
     for prof, (parent, role, lineage, color_cls) in expected_parents.items():
         meta = profiles[prof]
         assert meta["parent_family"] == parent
@@ -86,3 +89,9 @@ def test_curated_split_profiles_metadata_and_palette():
         assert meta["lineage"] == lineage
         cls = get_family_class(parent)
         assert cls == color_cls and cls in FAMILY_COLOR_PALETTE
+    # Stage B reference expansions verified
+    assert int(profiles["FeoA_1"]["n_reference_seqs"]) >= 20
+    assert int(profiles["FeoA_2"]["n_reference_seqs"]) >= 20
+    assert int(profiles["Mad18"]["n_reference_seqs"]) >= 2
+    assert int(profiles["Mad3"]["n_reference_seqs"]) >= 7
+    assert int(profiles["Mae1"]["n_reference_seqs"]) >= 2

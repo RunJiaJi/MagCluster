@@ -15,11 +15,12 @@
 
 ---
 
-## What's New in v1.2
+## What's New in v1.3
 
-- **97 compact domain-curated magnetosome HMMs**: rebuilt from 822 domain-verified reference proteins with sparse-column MSA trimming (all 97 HMMs within `0.80–1.25×` of median length), splitting `MamO_domain` into `MamO_Nter` / `MamO_Cter` and expanding greigite & split-gene subfamilies.
-- **Calibrated per-profile `GA / TC / NC` thresholds + statistical search guards**: each profile carries empirically calibrated sequence & single-domain gathering thresholds (`GA_seq`, `GA_dom`) embedded natively in `magnetosome.hmm` and `rules.yaml`, paired with fixed equivalent search space (`--search-space-z 4000` for slice-invariant E-values), per-domain independent E-value gating (`--dom-ievalue 1e-3`), and composition-bias protection (`--max-bias-ratio 0.50`). Across 40 non-MTB complete RefSeq proteomes (171,258 proteins), non-Feo false positives drop by **99.78%** (33.60 → 0.075 FP/genome; 0/40 false MGCs).
-- **GA-anchored MGC synteny rescue (`tier`: `strict` / `context_rescued`)**: whole-genome unclustered hits are strictly GA-filtered, while divergent magnetosome genes inside independently GA-anchored MGCs are syntenically rescued—preserving **100%** core-family recall across deep-branching phyla (e.g. *Ca.* Omnitrophota, *Ca.* Rifleibacteriota, Nitrospinota, Nitrospirota) with zero false MGCs (`--no-context-rescue` disables).
+- **98 compact domain-curated magnetosome HMMs** (970 verified cross-phylum reference proteins): adds dedicated short/long **`FeoA_1` / `FeoA_2`** models (raising `FeoA` recall alongside `FeoB` from **30.7% → 92.8%** across 717 MTB genomes), expands Planctomycetota greigite representatives, verified singletons (`Mad3`, `Mad18`, `Mae1`), and deep-branching core proteins (recovering **710/717 = 99.02%** MTB genomes with `368/368` 100% magnetite/greigite subtype purity).
+- **Bidirectional coverage & subtype hygiene (`--min-seq-cov 0.40`)**: eliminates giant multi-domain false positives (super-long `MamI` and 600–1200 aa TPR `MamA`) and bimodal `MamE_Cter_greigite` fusion hits, decouples same-family subtype competition, blocks low-score CDF/DmeF via GA-scaled rescue floors, and suppresses isolated sub-GA greigite calls in pure Magnetite MGCs.
+- **Truncated-gene, short-isoform & `FeoAB` companion-operon recovery**: recovers partial genes at linear contig edges, ~685 aa high-scoring `MamT_greigite` isoforms, and `FeoAB`-bridged / companion operons (e.g. *Magnetospirillum* `FeoAB–MamF–MamG_2_Mms5`) inside GA-anchored MGCs.
+- **Calibrated per-profile `GA / TC / NC` thresholds + statistical search guards** (v1.2): empirically calibrated `(GA_seq, GA_dom)` thresholds with fixed search space (`--search-space-z 4000`), `--dom-ievalue 1e-3`, `--max-bias-ratio 0.50`, and GA-anchored synteny rescue (`--no-context-rescue` disables), maintaining **0.075 FP/genome** (3 FPs across 171,258 proteins; **0/40** false MGCs) on 40 non-MTB RefSeq complete proteomes.
 - **Standalone `magcluster clinker`, auto-batching (`--batch-size 50`), and `mgc_summary.tsv`** (v1.1): re-plot sliced `.gbk` clusters anytime, auto-split large cohorts, and inspect 5-class mineral calls (`Magnetite` / `Greigite` / `Both` / `Putative_Greigite` / `Unknown`) and quality flags (`Contig_Edge`, `Multi_Contig`, `Spans_Origin`).
 - **One-step Prokka-free pipeline** (v1.0): native [Pyrodigal](https://github.com/althonos/pyrodigal) gene prediction + in-memory [PyHMMER](https://github.com/althonos/pyhmmer) search across GenBank (`.gbk`/`.gbff`), nucleotide FASTA (`.fasta`/`.fna`/`.fa`), and protein FASTA (`.faa`), including `.gz`, with full provenance in `magcluster.log`. See [CHANGELOG.md](https://github.com/RunJiaJi/MagCluster/blob/main/CHANGELOG.md).
 
@@ -122,6 +123,7 @@ magcluster run [OPTIONS] INPUTS...
 | `--evalue` | `-e` | `1e-5` | Full-sequence HMM search E-value cutoff (≥ 0) |
 | `--score` | `-s` | per-profile `GA (seq/dom)` | Minimum HMM bit score. If omitted, each profile's calibrated `(ga_seq, ga_dom)` from `rules.yaml` / `magnetosome.hmm` is used. An explicit value replaces it globally for every profile (and disables `ga_dom`) |
 | `--min-hmm-cov` | | `0.5` | Minimum fraction of the HMM profile covered by passing domain(s) (`0.0–1.0`) |
+| `--min-seq-cov` | | `0.4` | Minimum fraction of the target protein covered by passing domain(s) (`0.0–1.0`; non-greigite `*_Nter`/`*_Cter` relax to `<= 0.25`; `0` disables) |
 | `--search-space-z` | | `4000` | Fixed equivalent proteome search space (`Z` / `domZ`) for slice-invariant E-values (`0` = dynamic input gene count) |
 | `--dom-ievalue` | | `1e-3` | Maximum per-domain independent E-value (`i-Evalue`) required to accept a domain and count it toward coverage |
 | `--max-bias-ratio` | | `0.5` | Maximum composition-bias fraction `bias / (score + bias)` for profiles with `M >= 120` (short profiles `M < 120` relax to `>= 0.70`; `1.0` disables) |
@@ -153,7 +155,7 @@ Generate interactive Clinker gene cluster comparison HTML figures directly from 
 magcluster clinker [OPTIONS] [INPUTS]...
 ```
 
-`INPUTS` can be individual `.gbk`/`.gbff` files (including `.gz`), a `clusters_gbk/` directory, or a `magcluster run` results directory (its `clusters_gbk/` subfolder is detected automatically). MagCluster's 8-family color palette and domain labels are restored from embedded GenBank `/note` metadata; external GenBank files are annotated automatically with the built-in 97 magnetosome HMMs.
+`INPUTS` can be individual `.gbk`/`.gbff` files (including `.gz`), a `clusters_gbk/` directory, or a `magcluster run` results directory (its `clusters_gbk/` subfolder is detected automatically). MagCluster's 8-family color palette and domain labels are restored from embedded GenBank `/note` metadata; external GenBank files are annotated automatically with the built-in 98 magnetosome HMMs.
 
 | Option | Aliases | Default | Description |
 | :--- | :--- | :--- | :--- |
@@ -182,7 +184,7 @@ magcluster clinker results/ -l tree_order.txt -o tree_mgc.html --clinker-opts "-
 
 ### `magcluster db`
 
-View the built-in reference database, the 10 core defining families, and all 97 HMM profiles with reference sequence counts, median lengths, and calibrated `GA (seq/dom)` cutoffs:
+View the built-in reference database, the 10 core defining families, and all 98 HMM profiles with reference sequence counts, median lengths, and calibrated `GA (seq/dom)` cutoffs:
 
 ```bash
 magcluster db
